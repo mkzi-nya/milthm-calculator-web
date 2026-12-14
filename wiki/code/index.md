@@ -1,4 +1,3 @@
-
 # 目录
 
 - 游戏机制
@@ -13,6 +12,7 @@
     - [绮梦](#sweet-dream)
     - [露晓卉庭(花园)](#garden)
     - [隐藏曲解锁方式](#hidden-song-unlock)
+    - [主要版本更新亮点](#version-highlights)
 - 列表条目
   - [曲目信息](./index.html#/songs)
   - [定数表](./index.html#/table)
@@ -56,7 +56,9 @@ c + \dfrac{s - 850000}{100000}, & s \in [850000, 1000000), \\[10pt]
 \end{cases}
 $$
 
-在当前版本下，4.0以前的曲目将不再计算单曲reality，在旧版中计算方式如下
+在当前版本（v4.0 及以上，含 v6.0+）下，4.0 以前的旧版成绩将不再计算单曲 Reality；v6.0.1 起还新增了独立的**多指（Mania）定数体系**，多指谱面不参与 Reality 计算（可在游戏内使用 `Mania` / `ismania = true` 筛选）。  
+登录 **Milkloud** 后，在线 Reality 按输入设备拆分为 **触屏（TouchMode）** 与 **键盘（KeyboardMode）** 两套独立榜单；AP 星级徽章依据已达成 All Perfect / Rhythm of Rain 的最高定数点亮：`< 6.0` 无星、`6.0 ~ <9.0` 1 星、`9.0 ~ <12.0` 2 星、`≥ 12.0` 3 星。  
+旧版（4.0 以前）的 Reality 计算方式如下：
 
 $$
 \text{Realityv2}(s, c) =
@@ -184,21 +186,26 @@ function calculateScore(input) {
 
 ### 音符判定 <a id="note-judgement"></a>
 
-关于判定系统，可查看官方wiki介绍：[判定系统](https://milthm.com/wiki/hans/manual/judgment/)  
-游戏中单个音符的判定共分为五种，分别为：
+关于判定系统，可查看官方wiki介绍：[判定系统](https://milthm.com/wiki/hans/manual/mechanics/judgment/)  
+游戏中普通音符的判定分为六档（其中 Exact 与 Perfect 在结算准确率上均为 100% ACC，俗称「大 P」与「小 P」）：
 
-- **Perfect**：获得 100% 分数及 100% ACC。
-- **perfect**：获得 99% 分数及 100% ACC。
+- **Exact**：获得 100% 分数及 100% ACC。
+- **Perfect（小 P）**：获得 99% 分数及 100% ACC。
 - **Great**：获得 60% 分数及 60% ACC。
-- **Good**: 获得 30% 分数及 30% ACC。
+- **Good**：获得 30% 分数及 30% ACC。
 - **Bad**：Combo 中断，获得 15% 分数及 15% ACC。
 - **Miss**：Combo 中断，不获得分数与 ACC。
 
 各区间内的分数与精准度成正比例关系，详细判定范围如下表所示：
 
-| Perfect | perfect | Great | Good | Bad | Miss |
+| Exact | Perfect | Great | Good | Bad | Miss |
 |-|-|-|-|-|-|
-| ±35ms | ±35-70ms | ±70-105ms | ±105-140 | ±140-155ms | >155ms |
+| ±35ms | ±35-70ms | ±70-105ms | ±105-140ms | ±140-155ms | >155ms |
+
+#### 闪电音符（v6.0.1 新增）
+- 判定线到达前或到达时，若手指持续按压或落入其判定区域内，立即记为 **闪电 Miss**；
+- 超过 `+32 ms` 仍未被触碰，则结算为 **闪电 Exact**；
+- 与普通音符落在同一时刻判定时，会先结算普通音符，且闪电判定不会导致激活中的雨丝（Drag）断尾。
 
 ---
 
@@ -297,9 +304,11 @@ Good 判定的基础扣血量为 12.0，Bad 与 Miss 的基础扣血量为 8.0�
 
 ### 露晓卉庭 <a id="garden"></a>
 
-关于露晓卉庭，可查看官方wiki：[“露晓卉庭”介绍](https://milthm.com/wiki/hans/blog/2025-09-12)
+关于露晓卉庭，可查看官方wiki：[“露晓卉庭”介绍](https://milthm.com/wiki/hans/manual/mechanics/garden/)
 
-> 下方文档具有时效性 以实际情况为准  
+> 下方部分数值表格整理自 v5.3（1–22 级阶段）；v6.0.1 已将花园等级上限提升至 **26 级**、露凝上限最高提升至 **5.5**（初始 `3.0`，自 4 级起每升 5 级 `+0.5`），并新增作物特性 **突变（Mutation）** 及新作物 **玉簪（23 级）**、**天麻（25 级）**，实际数据请以游戏内及官方 Wiki 为准。
+
+限定游玩次数曲目采用 Milkloud 服务端维护的独立体力池：上限 **5 点**，每 **28 小时 48 分钟**恢复 1 点（144 小时回满）。
 
 在这里，可以点击花盆种植作物。  
 开启`绮梦`游玩曲目可以收集`露凝`，使用`露凝`浇水可以加速作物成熟。  
@@ -481,8 +490,31 @@ Good 判定的基础扣血量为 12.0，Bad 与 Miss 的基础扣血量为 8.0�
   > 注: 可通过开启`倾盆大雨`异象来降低解锁难度
   
   
-- **靈**
-  在`绮梦`玩法下，使用**浅仪洸花**游玩`Sakuyahime`及可解锁
+- **靈**（支线一「花裳随雨得春迟」）
+  在`绮梦`玩法下，使用**浅仪洸花**游玩`Sakuyahime`即可解锁。
+
+- **Fantasia Sonata Arcadia**（主线第一章「甜与苦的一体两面」）
+  解锁《Brightened Demonios》与《Myth compiler》后，阅读故事「尾声」；返回选曲列表会出现未显示曲名的曲目，再次点击即可解锁。
+
+- **La Fouldre**（主线第二章「因你而存在的理想国」）
+  通关前置曲《Σquinoχ》（并推进对应主线剧情节）后解锁；首次通关前不会显示在选曲列表中。
+
+---
+
+### 主要版本更新亮点 <a id="version-highlights"></a>
+
+完整官方更新日志请见：[Milthm 官方更新日志](https://milthm.com/wiki/hans/changelog/)
+
+- **v6.0.1 – v6.0.5**（2026 年 7 月）：
+  - 新增主线第二章 **因你而存在的理想国（An Arcadia Born of You）** 及章节曲目；
+  - 向「露晓卉庭」追加《Daisy》《Tsukuyomi》，等级上限提升至 **26 级**，新增 **突变** 特性及新作物「玉簪」「天麻」；
+  - 新增第四种音符类型 **闪电音符（Lightning Notes）**；
+  - 新增 **在线 Reality**（支持触屏/键盘分榜与隐私控制）及独立 **多指（Mania）** 定数体系；
+  - 移除《Berry Melody》联动分类并将《九蓮寶燈》移入「解空明镜（Void Reflection）」；因故下架《逆飛雨》与《瑠璃色》。
+- **v5.3.0**（2026 年 4 月）：向「露晓卉庭」追加《九蓮寶燈》《白色の夢で。》《Class Memories》《KAEDE》，花园等级扩至 22 级，支持作物兑换部分愚人节谱面。
+- **v5.2.0**：追加《Lost Civilization》及限时曲目《妹》《Lots Of Spices》。
+- **v4.1.0 – v4.3.0**：新增联动章节《解空明镜（Void Reflection）》、SS 评级，并向花园追加《conflict》《Sound of Nature》《Before it Ends》《運命》《Fantasia Sonata Hope》等曲目。
+- **v4.0**：推出支线一《花裳随雨得春迟》、全新玩法「绮梦」「露晓卉庭」、Score V3 与 Reality V3、Milkloud 云服务及 Great 判定。
 
 ---
 
@@ -492,6 +524,7 @@ Good 判定的基础扣血量为 12.0，Bad 与 Miss 的基础扣血量为 8.0�
 
 - **[官方wiki](https://milthm.com/wiki/hans/manual/features)**
 - **[官方wiki\(English\)](https://milthm.com/wiki/en/manual/features)**
+- **[官方更新日志](https://milthm.com/wiki/hans/changelog/)**
 - **[Fandom](https://milthm.fandom.com/wiki/Game_Mechanics)**
 - **[萌娘百科](https://mzh.moegirl.org.cn/Milthm)**
 - **[Wikiwiki](https://wikiwiki.jp/milthm/)**

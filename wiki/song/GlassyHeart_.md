@@ -30,7 +30,7 @@
 
 ## 解锁方法
 
-(待补充)
+- 「露晓卉庭（Gathering Blossoms Under Rain）」章节收录曲目。
 
 ## 曲目试听
 

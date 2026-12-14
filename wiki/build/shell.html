@@ -2,6 +2,9 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>Milthm Wiki</title>
@@ -16,11 +19,12 @@
 <div id="loading"><div class="spinner"></div><div>Milthm Wiki</div><div class="sub">正在加载…</div></div>
 <script>
 window.WIKI_NAV = {{NAV}};
+window.WIKI_I18N = {{I18N}};
 </script>
 <script src="./marked.min.js"></script>
 <script src="./katex.min.js"></script>
 <script src="./index.umd.js"></script>
 <script src="./highlight.min.js"></script>
-<script src="./app.js"></script>
+<script src="./app.js?v={{APP_HASH}}"></script>
 </body>
 </html>

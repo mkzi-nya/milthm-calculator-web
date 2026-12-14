@@ -14,8 +14,8 @@
 | 拉丁文曲名 | Excellent broadband, which makes my internet speed spin |
 | 曲师 | MoryueCi |
 | 曲绘 | Z_IQinG．†A†7324† |
-| 所属曲包 | (待补充) |
-| 更新版本 | (待补充) |
+| 所属曲包 | 梦境磁带（愚人节限定） |
+| 更新版本 | v1.8.8 |
 | 时长 | 01:00 |
 | BPM | 180 |
 

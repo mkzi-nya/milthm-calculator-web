@@ -22,7 +22,7 @@
     milkloudHelpLink: '帮助信息',
     milkloudSavedTokens: '已保存令牌',
     milkloudAddToken: '添加令牌',
-    milkloudTokenPlaceholder: 'Authorzation: Basic …',
+    milkloudTokenPlaceholder: 'Authorization: Basic …',
     milkloudAddAndVerify: '添加并验证',
     milkloudPrivacyNotice: '该令牌只存储于您的设备，请妥善管理您的令牌。',
     milkloudApiAddress: 'API 地址',
@@ -344,7 +344,7 @@
         <input id="milkloud-token-value" type="text" name="milkloud-token-entry"
           autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
           data-lpignore="true" data-1p-ignore="true"
-          data-i18n-placeholder="milkloudTokenPlaceholder" placeholder="Authorzation: Basic …">
+          data-i18n-placeholder="milkloudTokenPlaceholder" placeholder="Authorization: Basic …">
         <button id="milkloud-add-token" type="button" class="layui-btn layui-btn-primary"
           data-i18n="milkloudAddAndVerify">添加并验证</button>
       </div>

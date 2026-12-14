@@ -13,6 +13,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import shutil
@@ -200,9 +201,12 @@ def build_song_list() -> list[dict[str, Any]]:
 
 def build_nav() -> dict[str, Any]:
     songs = build_song_list()
+    song_i18n_file = ROOT / "i18n" / "song-i18n.json"
+    i18n_ver_hash = hashlib.md5(song_i18n_file.read_bytes()).hexdigest()[:10] if song_i18n_file.exists() else ""
     nav: dict[str, Any] = {
         "homeFile": "index.md",
         "songSearchUrl": "index.html#/songs",
+        "i18nVer": i18n_ver_hash,
         "groups": [],
     }
     # 静态组
@@ -245,14 +249,25 @@ def build_nav() -> dict[str, Any]:
 def write_index_html(nav: dict[str, Any]) -> None:
     css = (BUILD / "style.css").read_text(encoding="utf-8")
     shell = (BUILD / "shell.html").read_text(encoding="utf-8")
+    i18n_path = BUILD / "i18n.json"
+    i18n_json = i18n_path.read_text(encoding="utf-8") if i18n_path.exists() else "{}"
+    i18n_compact = json.dumps(json.loads(i18n_json), ensure_ascii=False, separators=(",", ":"))
     nav_json = json.dumps(nav, ensure_ascii=False, separators=(",", ":"))
-    html = shell.replace("{{CSS}}", css).replace("{{NAV}}", nav_json)
+
+    app_bytes = (BUILD / "app.js").read_bytes()
+    app_hash = hashlib.md5(app_bytes).hexdigest()[:12]
+    shutil.copyfile(BUILD / "app.js", ROOT / "app.js")
+    print("written:", ROOT / "app.js")
+
+    html = (
+        shell.replace("{{CSS}}", css)
+        .replace("{{NAV}}", nav_json)
+        .replace("{{I18N}}", i18n_compact)
+        .replace("{{APP_HASH}}", app_hash)
+    )
     out = ROOT / "index.html"
     out.write_text(html, encoding="utf-8")
     print("written:", out, out.stat().st_size, "bytes")
-
-    shutil.copyfile(BUILD / "app.js", ROOT / "app.js")
-    print("written:", ROOT / "app.js")
 
 
 def write_redirects() -> None:

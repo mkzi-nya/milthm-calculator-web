@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Milthm-Calculator</title>
+  <link rel="icon" type="image/x-icon" href="./favicon.ico">
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background: #191820;
+      color: #e6e8f2;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    .spinner {
+      width: 32px;
+      height: 32px;
+      border: 3px solid rgba(255, 255, 255, 0.2);
+      border-top-color: #c3a3ff;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    a { color: #8ec5ff; }
+  </style>
+</head>
+<body>
+  <div class="spinner" aria-hidden="true"></div>
+  <p id="status">正在生成查分图 / Generating score sheet...</p>
+  <script>
+    (function () {
+      'use strict';
+      const params = new URLSearchParams(window.location.search);
+      const token = params.get('id') || '';
+      const storageKey = token ? 'milthmCalc.sheet.' + token : '';
+      let rendered = false;
+
+      function renderHtml(html) {
+        if (rendered || typeof html !== 'string' || !html) return;
+        rendered = true;
+        if (storageKey) {
+          try { localStorage.removeItem(storageKey); } catch {}
+        }
+        // Defer until after initial HTML parsing completes so document.open()
+        // completely replaces the loading spinner instead of appending below it.
+        const writeDoc = () => {
+          document.open();
+          document.write(html);
+          document.close();
+        };
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', () => setTimeout(writeDoc, 0), { once: true });
+        } else {
+          setTimeout(writeDoc, 0);
+        }
+      }
+
+      function tryReadStorage() {
+        if (!storageKey) return false;
+        try {
+          const cached = localStorage.getItem(storageKey);
+          if (cached) {
+            renderHtml(cached);
+            return true;
+          }
+        } catch {}
+        return false;
+      }
+
+      window.addEventListener('message', event => {
+        if (event.origin !== window.location.origin) return;
+        const msg = event.data;
+        if (msg && msg.type === 'milthm:milaerno-html' && (!token || msg.token === token)) {
+          renderHtml(msg.html);
+        }
+      });
+
+      window.addEventListener('storage', event => {
+        if (storageKey && event.key === storageKey && event.newValue) {
+          renderHtml(event.newValue);
+        }
+      });
+
+      if (tryReadStorage()) return;
+
+      try {
+        if (window.opener && !window.opener.closed) {
+          window.opener.postMessage(
+            { type: 'milthm:milaerno-ready', token: token },
+            window.location.origin
+          );
+        }
+      } catch {}
+
+      let polls = 0;
+      const timer = setInterval(() => {
+        if (rendered || tryReadStorage()) {
+          clearInterval(timer);
+          return;
+        }
+        polls += 1;
+        if (polls >= 150) {
+          clearInterval(timer);
+          const status = document.getElementById('status');
+          if (status) {
+            status.innerHTML =
+              '未收到查分图数据，请返回 <a href="./index.html">主页</a> 重新点击「生成图像」。';
+          }
+        }
+      }, 100);
+    })();
+  </script>
+</body>
+</html>

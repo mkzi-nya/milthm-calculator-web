@@ -153,6 +153,10 @@ img{max-width:100%;border-radius:8px;}
 }
 .page-head-left{display:flex;align-items:center;gap:.65rem;min-width:0;}
 #pageTitle{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sb-head-actions{display:flex;align-items:center;gap:.4rem;flex:0 0 auto;}
+.sb-lang-select{max-width:7.2rem;padding:.22em .35em;font-size:.76rem;}
+.page-head-right{display:flex;align-items:center;gap:.45rem;flex:0 0 auto;}
+.wiki-lang-select{appearance:auto;padding:.28em .45em;font-size:.82rem;color:var(--fg);}
 .top-btn{
   flex:0 0 auto;border:1px solid var(--line);background:var(--panel2);color:#fff;
   border-radius:8px;padding:.3em .7em;cursor:pointer;font-size:.82rem;

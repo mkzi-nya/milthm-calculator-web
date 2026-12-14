@@ -7,6 +7,11 @@
   'use strict';
 
   var NAV = window.WIKI_NAV || { groups: [], songs: [], songSearchUrl: 'index.html#/songs' };
+  var I18N = window.WIKI_I18N || { languages: [], ui: {}, routes: {}, chapters: {}, markdownTerms: {} };
+  var LANG_STORAGE_KEY = 'milthmCalc.lang';
+  var SUPPORTED_LANGS = (I18N.languages || []).map(function (l) { return l.code; });
+  if (!SUPPORTED_LANGS.length) SUPPORTED_LANGS = ['zh', 'zh-tw', 'en', 'ja', 'ko', 'ru', 'es', 'it', 'vi'];
+  var currentLang = detectInitialLanguage();
   var ROUTES = {};
   var SONGS = [];
   var currentRoute = null;
@@ -16,6 +21,171 @@
   var $ = function (id) { return document.getElementById(id); };
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function scrollTop() { return window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0; }
+
+  function normalizeLanguage(raw) {
+    var val = String(raw || '').trim().toLowerCase();
+    if (!val) return 'zh';
+    if (val.indexOf('zh') === 0) {
+      return (val.indexOf('tw') >= 0 || val.indexOf('hk') >= 0 || val.indexOf('mo') >= 0 || val.indexOf('hant') >= 0) ? 'zh-tw' : 'zh';
+    }
+    if (SUPPORTED_LANGS.indexOf(val) >= 0) return val;
+    var short = val.split('-')[0];
+    return SUPPORTED_LANGS.indexOf(short) >= 0 ? short : 'en';
+  }
+
+  function detectInitialLanguage() {
+    try {
+      var qLang = new URLSearchParams(location.search).get('lang');
+      if (qLang) return normalizeLanguage(qLang);
+      if (typeof localStorage !== 'undefined') {
+        var saved = localStorage.getItem(LANG_STORAGE_KEY);
+        if (saved) return normalizeLanguage(saved);
+      }
+      if (typeof navigator !== 'undefined' && (navigator.language || navigator.userLanguage)) {
+        return normalizeLanguage(navigator.language || navigator.userLanguage);
+      }
+    } catch (e) {}
+    return 'zh';
+  }
+
+  var DEFAULT_UI_ZH = {
+    loading: '正在加载…',
+    loadingInfo: '正在加载曲目信息…',
+    loadTimeout: '加载超时，请重试',
+    infoLoadFailed: '曲目信息加载失败，请重试',
+    retry: '重新加载'
+  };
+
+  function t(key, vars) {
+    var ui = I18N.ui || {};
+    var table = ui[currentLang] || ui.en || ui.zh || DEFAULT_UI_ZH;
+    var fallback = ui.zh || ui.en || DEFAULT_UI_ZH;
+    var str = table[key] != null ? table[key] : (fallback[key] != null ? fallback[key] : key);
+    if (vars) {
+      Object.keys(vars).forEach(function (k) {
+        str = str.replace('{' + k + '}', String(vars[k]));
+      });
+    }
+    return str;
+  }
+
+  function tRoute(route, fallback) {
+    var map = (I18N.routes || {})[route];
+    if (map && currentLang !== 'zh') {
+      return map[currentLang] || map.en || fallback;
+    }
+    return fallback;
+  }
+
+  function tChapter(chapter) {
+    var map = (I18N.chapters || {})[chapter];
+    if (map && currentLang !== 'zh') {
+      return map[currentLang] || map.en || chapter;
+    }
+    return chapter;
+  }
+
+  var songI18nCache = null;
+  var songI18nPromise = null;
+
+  function loadSongI18n() {
+    if (songI18nCache) return Promise.resolve(songI18nCache);
+    if (songI18nPromise) return songI18nPromise;
+    var i18nVer = NAV.i18nVer ? ('?v=' + encodeURIComponent(NAV.i18nVer)) : '';
+    songI18nPromise = fetch('i18n/song-i18n.json' + i18nVer)
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) { songI18nCache = data || {}; return songI18nCache; })
+      .catch(function () { songI18nCache = {}; return songI18nCache; });
+    return songI18nPromise;
+  }
+
+  function localizeSongBody(md, songI18n) {
+    if (!md || !songI18n || currentLang === 'zh') return md;
+    var out = md;
+    var banner = (songI18n.wipBanner || {})[currentLang] || (songI18n.wipBanner || {}).en;
+    if (banner) {
+      out = out.replace(/^> 此页面正在建设中[\s\S]*?(?=\n\s*\n# )/m, banner + '\n');
+    }
+    if (currentLang === 'ja') {
+      // Original Japanese quotes/lyrics need no redundant Chinese translation block in Japanese mode.
+      out = out.replace(/\n-\s*翻译[:：]?\s*\n+```text[\s\S]*?```\s*/g, '\n');
+      out = out.replace(/\n###\s*中文翻译[\s\S]*?(?=\n## |\s*$)/g, '\n');
+    }
+    var phrases = songI18n.phrases || {};
+    var crops = songI18n.crops || {};
+    var chartWord = (songI18n.chartLabel || {})[currentLang] || (songI18n.chartLabel || {}).en || 'Chart';
+    var constTpl = (songI18n.constantTemplate || {})[currentLang] || (songI18n.constantTemplate || {}).en;
+    var unlockTpl = (songI18n.gradeUnlockTemplate || {})[currentLang] || (songI18n.gradeUnlockTemplate || {}).en;
+
+    out = out.split('\n').map(function (line) {
+      var indent = line.match(/^(\s*)/)[1];
+      var rest = line.slice(indent.length);
+      var trailMatch = rest.match(/(\s+)$/);
+      var trail = trailMatch ? trailMatch[1] : '';
+      var trimmed = trail ? rest.slice(0, -trail.length) : rest;
+      if (!trimmed) return line;
+      if (phrases[trimmed]) {
+        return indent + (phrases[trimmed][currentLang] || phrases[trimmed].en || trimmed) + trail;
+      }
+      var mChart = trimmed.match(/^(#{2,4}\s*|-\s*)(DZ|SK|CB|CL|SP|Drizzle|Sprinkle|Cloudburst|Clear|Special)\s*谱面([：:]?)$/);
+      if (mChart) {
+        return indent + mChart[1] + mChart[2] + ' ' + chartWord + mChart[3] + trail;
+      }
+      var mConst = trimmed.match(/^(-\s*)?定数为\s*([0-9.]+)\s*[。.]?$/);
+      if (mConst && constTpl) {
+        return indent + (mConst[1] || '') + constTpl.replace('{v}', mConst[2]) + trail;
+      }
+      var mGrade = trimmed.match(/^(-\s*)?在《\[([^\]]+)\]\(([^)]+)\)》的任意难度(?:中)?(?:取得|达到)\s*([A-Z]+)\s*(?:及)?以上评级(?:解锁)?[。.]?$/);
+      if (mGrade && unlockTpl) {
+        var linkedSong = '[' + mGrade[2] + '](' + mGrade[3] + ')';
+        return indent + (mGrade[1] || '- ') + unlockTpl.replace('{song}', linkedSong).replace('{grade}', mGrade[4]) + trail;
+      }
+      var mCrop = trimmed.match(/^(-\s*)?(食物|观赏|菌菇|功能)\s*[×*]?\s*(\d+)$/);
+      if (mCrop && crops[mCrop[2]]) {
+        var cropName = crops[mCrop[2]][currentLang] || crops[mCrop[2]].en || mCrop[2];
+        return indent + (mCrop[1] || '') + cropName + ' ×' + mCrop[3] + trail;
+      }
+      return line;
+    }).join('\n');
+    return out;
+  }
+
+  function localizeMarkdown(md, path, songI18n) {
+    if (!md || currentLang === 'zh') return md;
+    if (/^(?:\.\/)?i18n\//.test(path || '')) return md;
+    var terms = (I18N.markdownTerms || {})[currentLang] || (I18N.markdownTerms || {}).en;
+    var out = md;
+    if (/^song\//.test(path || '')) {
+      out = localizeSongBody(out, songI18n || songI18nCache);
+      var chaps = I18N.chapters || {};
+      Object.keys(chaps).forEach(function (ch) {
+        var tr = chaps[ch][currentLang] || chaps[ch].en;
+        if (tr) out = out.split('| ' + ch + ' |').join('| ' + tr + ' |');
+      });
+    }
+    if (terms) {
+      Object.keys(terms).forEach(function (k) {
+        out = out.split(k).join(terms[k]);
+      });
+    }
+    return out;
+  }
+
+  function setLanguage(lang) {
+    currentLang = normalizeLanguage(lang);
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(LANG_STORAGE_KEY, currentLang);
+    } catch (e) {}
+    if (document.documentElement) document.documentElement.lang = currentLang;
+    buildSidebar();
+    var oldHead = $('pageHead');
+    if (oldHead && oldHead.parentNode) oldHead.parentNode.replaceChild(buildPageHead(), oldHead);
+    if (tocPanel && tocPanel.parentNode) {
+      tocPanel.parentNode.removeChild(tocPanel);
+      buildTocPanel();
+    }
+    renderPage(currentRoute || '/', parseHash().anchor);
+  }
 
   /* ---------------- 路由注册 ---------------- */
   function registerRoutes() {
@@ -35,9 +205,9 @@
       if (!ROUTES['/song/' + base]) ROUTES['/song/' + base] = { label: base, file: NAV.documents[base] };
     });
     (NAV.archived || []).forEach(function (s) { ROUTES[s.route] = { label: s.name, file: s.file }; });
-    ROUTES['/songs'] = { label: '曲目列表', songIndex: true };
+    ROUTES['/songs'] = { label: t('songList'), songIndex: true };
     if (!ROUTES['/']) {
-      ROUTES['/'] = { label: '主页', file: NAV.homeFile || 'index.md' };
+      ROUTES['/'] = { label: t('home'), file: NAV.homeFile || 'index.md' };
     }
   }
 
@@ -96,13 +266,29 @@
     var brand = document.createElement('span');
     brand.textContent = '\uD83C\uDF31 Milthm Wiki';
     head.appendChild(brand);
+    var headActions = document.createElement('div');
+    headActions.className = 'sb-head-actions';
+    var sbLang = document.createElement('select');
+    sbLang.id = 'wikiSidebarLang';
+    sbLang.className = 'top-btn wiki-lang-select sb-lang-select';
+    sbLang.setAttribute('aria-label', t('langLabel'));
+    (I18N.languages || []).forEach(function (item) {
+      var opt = document.createElement('option');
+      opt.value = item.code;
+      opt.textContent = item.label;
+      opt.selected = item.code === currentLang;
+      sbLang.appendChild(opt);
+    });
+    sbLang.addEventListener('change', function () { setLanguage(sbLang.value); });
+    headActions.appendChild(sbLang);
     var closeBtn = document.createElement('button');
     closeBtn.className = 'sb-close';
     closeBtn.type = 'button';
-    closeBtn.setAttribute('aria-label', '关闭目录');
+    closeBtn.setAttribute('aria-label', t('closeMenu'));
     closeBtn.textContent = '\u00d7';
     closeBtn.addEventListener('click', closeSidebar);
-    head.appendChild(closeBtn);
+    headActions.appendChild(closeBtn);
+    head.appendChild(headActions);
     sb.appendChild(head);
 
     // 回到主页 / 回到歌曲目录（曲目页显示）
@@ -112,7 +298,7 @@
     var homeBtn = document.createElement('button');
     homeBtn.type = 'button';
     homeBtn.className = 'sb-home';
-    homeBtn.textContent = '\uD83C\uDFE0 回到主页';
+    homeBtn.textContent = t('backHome');
     homeBtn.addEventListener('click', function () { closeSidebar(); nav('/'); });
     navTop.appendChild(homeBtn);
 
@@ -120,7 +306,7 @@
     songsBtn.type = 'button';
     songsBtn.className = 'sb-home sb-home-sub';
     songsBtn.id = 'sbBackSongs';
-    songsBtn.textContent = '\u2190 回到歌曲目录';
+    songsBtn.textContent = t('backSongs');
     songsBtn.style.display = 'none';
     songsBtn.addEventListener('click', function () { closeSidebar(); nav('/songs'); });
     navTop.appendChild(songsBtn);
@@ -132,17 +318,17 @@
     pageGroup.className = 'sb-group sb-pages';
     var pageHead = document.createElement('div');
     pageHead.className = 'sb-ghead sb-ghead-static';
-    pageHead.textContent = '页面';
+    pageHead.textContent = t('pages');
     pageGroup.appendChild(pageHead);
     var pageBody = document.createElement('div');
     pageBody.className = 'sb-gbody';
     pageBody.id = 'pageNav';
     (NAV.groups || []).forEach(function (group) {
       (group.items || []).forEach(function (item) {
-        pageBody.appendChild(buildListItem(item.label, item.route, 'nav', ''));
+        pageBody.appendChild(buildListItem(tRoute(item.route, item.label), item.route, 'nav', ''));
       });
       (group.external || []).forEach(function (item) {
-        pageBody.appendChild(externalItem(item));
+        pageBody.appendChild(externalItem({ label: tRoute(item.href, item.label), href: item.href, target: item.target }));
       });
     });
     pageGroup.appendChild(pageBody);
@@ -154,7 +340,7 @@
       otherGroup.className = 'sb-group sb-others';
       var otherHead = document.createElement('div');
       otherHead.className = 'sb-ghead sb-ghead-static';
-      otherHead.textContent = '其他页面';
+      otherHead.textContent = t('otherPages');
       otherGroup.appendChild(otherHead);
       var otherBody = document.createElement('div');
       otherBody.className = 'sb-gbody sb-others-body';
@@ -232,12 +418,12 @@
     head.className = 'toc-head';
     var title = document.createElement('span');
     title.className = 'toc-title';
-    title.textContent = '总览';
+    title.textContent = t('tocTitle');
     head.appendChild(title);
     var closeToc = document.createElement('button');
     closeToc.className = 'sb-close toc-close';
     closeToc.type = 'button';
-    closeToc.setAttribute('aria-label', '关闭总览');
+    closeToc.setAttribute('aria-label', t('closeToc'));
     closeToc.textContent = '\u00d7';
     closeToc.addEventListener('click', closeTocPanel);
     head.appendChild(closeToc);
@@ -246,7 +432,7 @@
     tocSearch = document.createElement('input');
     tocSearch.className = 'toc-search';
     tocSearch.type = 'search';
-    tocSearch.placeholder = '搜索…';
+    tocSearch.placeholder = t('searchPlaceholder');
     tocSearch.addEventListener('input', function () { filterToc(tocSearch.value); });
     tocPanel.appendChild(tocSearch);
 
@@ -273,7 +459,7 @@
     var showSearch = true;
     if (tocSearch) {
       tocSearch.style.display = showSearch ? '' : 'none';
-      tocSearch.placeholder = scope === 'songs' ? '搜索曲目…' : '搜索小标题…';
+      tocSearch.placeholder = scope === 'songs' ? t('searchSongsPlaceholder') : t('searchHeadingsPlaceholder');
       tocSearch.value = '';
     }
   }
@@ -289,9 +475,9 @@
         if (!grouped[chapter]) { grouped[chapter] = []; chapters.push(chapter); }
         grouped[chapter].push(song);
       });
-      appendSongTocGroup('全部歌曲', '__all__', SONGS.slice().sort(compareSongNames), true);
+      appendSongTocGroup(t('allSongs'), '__all__', SONGS.slice().sort(compareSongNames), true);
       chapters.forEach(function (chapter) {
-        appendSongTocGroup(chapter, chapter, grouped[chapter], false);
+        appendSongTocGroup(tChapter(chapter), chapter, grouped[chapter], false);
       });
       focusCurrentSongInToc(currentRoute);
       return;
@@ -319,7 +505,7 @@
     if (!count) {
       var none = document.createElement('div');
       none.className = 'toc-empty';
-      none.textContent = '本页无小标题';
+      none.textContent = t('noHeadings');
       tocList.appendChild(none);
     }
     updateTocHeadingFromScroll();
@@ -498,17 +684,33 @@
     updateSidebarForRoute(route);
     updateTocForRoute(route);
     if (entry.songIndex) {
-      setPageTitle(entry.label);
+      setPageTitle(tRoute('/songs', entry.label));
       renderSongIndex();
       renderedRoute = route;
       if (anchor) scrollToAnchor(anchor); else window.scrollTo(0, 0);
       return;
     }
-    setPageTitle('加载中…');
-    fetchMd(entry.file)
-      .then(function (md) {
+    setPageTitle(t('loading'));
+    var i18nVer = NAV.i18nVer ? ('?v=' + encodeURIComponent(NAV.i18nVer)) : '';
+    var mdCandidates = (route === '/' && currentLang !== 'zh')
+      ? ['i18n/' + currentLang + '/index.md' + i18nVer, 'i18n/en/index.md' + i18nVer, entry.file]
+      : [entry.file];
+    var songI18nTask = (currentLang !== 'zh' && /^song\//.test(entry.file || ''))
+      ? loadSongI18n()
+      : Promise.resolve(null);
+    var fetchWithFallback = function (idx) {
+      var targetFile = mdCandidates[idx];
+      return Promise.all([fetchMd(targetFile), songI18nTask]).then(function (pair) {
+        return { md: localizeMarkdown(pair[0], targetFile, pair[1]), file: targetFile };
+      }).catch(function (err) {
+        if (idx + 1 < mdCandidates.length) return fetchWithFallback(idx + 1);
+        throw err;
+      });
+    };
+    fetchWithFallback(0)
+      .then(function (res) {
         if (request !== pageRequest) return;
-        renderMarkdown(md, entry);
+        renderMarkdown(res.md, Object.assign({}, entry, { label: tRoute(route, entry.label), file: res.file }));
         renderedRoute = route;
       })
       .then(function () {
@@ -531,7 +733,7 @@
     var search = document.createElement('input');
     search.className = 'song-search-input';
     search.type = 'search';
-    search.placeholder = '搜索曲名 / 曲师 / 章节…';
+    search.placeholder = t('songSearchInputPlaceholder');
     wrap.appendChild(search);
 
     var count = document.createElement('div');
@@ -558,7 +760,7 @@
       h.id = 'chap-' + chapterEls.length;
       var hlink = document.createElement('a');
       hlink.className = 'song-chapter-link';
-      hlink.textContent = c;
+      hlink.textContent = tChapter(c);
       hlink.href = anchorUrl(h.id);
       hlink.addEventListener('click', function (e) { e.preventDefault(); navigateAnchor(h.id); });
       h.appendChild(hlink);
@@ -598,7 +800,7 @@
           ch.el.style.display = 'none';
         }
       });
-      count.textContent = q ? ('找到 ' + total + ' 首曲目') : ('共 ' + SONGS.length + ' 首曲目');
+      count.textContent = q ? t('foundSongsCount', { n: total }) : t('totalSongsCount', { n: SONGS.length });
     }
 
     search.addEventListener('input', function () { apply(search.value); });
@@ -607,7 +809,7 @@
 
     mdBody.innerHTML = '';
     mdBody.appendChild(wrap);
-    currentDocTitle = '曲目列表';
+    currentDocTitle = t('songList');
     buildTocFromDom();
     window.dispatchEvent(new Event('wiki:render'));
   }
@@ -616,8 +818,8 @@
     if (!mdBody) return;
     var msg = esc(String(err && err.message ? err.message : err));
     mdBody.innerHTML =
-      '<section class="chap"><div class="chap-bar"><span class="chap-title">加载失败</span></div>' +
-      '<div class="chap-body"><p>无法加载 <code>' + esc(entry.file) + '</code></p>' +
+      '<section class="chap"><div class="chap-bar"><span class="chap-title">' + esc(t('loadFailed')) + '</span></div>' +
+      '<div class="chap-body"><p>' + esc(t('cannotLoadFile')) + ' <code>' + esc(entry.file) + '</code></p>' +
       '<pre>' + msg + '</pre></div></section>';
   }
 
@@ -662,14 +864,14 @@
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'code-copy';
-      btn.textContent = '复制';
+      btn.textContent = t('copy');
       btn.addEventListener('click', function () {
         var codeEl = pre.querySelector('code');
         var text = codeEl ? codeEl.innerText : pre.innerText;
         var done = function () {
-          btn.textContent = '已复制';
+          btn.textContent = t('copied');
           btn.classList.add('copied');
-          setTimeout(function () { btn.textContent = '复制'; btn.classList.remove('copied'); }, 1500);
+          setTimeout(function () { btn.textContent = t('copy'); btn.classList.remove('copied'); }, 1500);
         };
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text, done); });
@@ -855,7 +1057,7 @@
       resourcePromise = fetch('../resources/resources.json', { signal: controller.signal }).then(function (res) {
         if (!res.ok) throw new Error('HTTP ' + res.status);
         return res.json();
-      }).catch(function (error) { resourcePromise = null; throw new Error(error.name === 'AbortError' ? '加载超时，请重试' : '曲目信息加载失败，请重试'); }).finally(function () { clearTimeout(timeout); });
+      }).catch(function (error) { resourcePromise = null; throw new Error(error.name === 'AbortError' ? t('loadTimeout') : t('infoLoadFailed')); }).finally(function () { clearTimeout(timeout); });
     }
     return resourcePromise;
   }
@@ -883,7 +1085,7 @@
     infoCard.id = 'wiki-info-card';
     infoCard.className = 'info-card';
     infoCard.setAttribute('role', 'dialog');
-    infoCard.setAttribute('aria-label', '曲目与谱面信息');
+    infoCard.setAttribute('aria-label', t('infoCardLabel'));
     infoCard.hidden = true;
     infoCard.addEventListener('mouseenter', function () { clearTimeout(hideTimer); });
     infoCard.addEventListener('mouseleave', scheduleInfoHide);
@@ -921,7 +1123,7 @@
 
   function infoShell(html) {
     var card = getInfoCard();
-    card.innerHTML = '<button type="button" class="info-close" aria-label="关闭信息卡片">×</button>' + html;
+    card.innerHTML = '<button type="button" class="info-close" aria-label="' + esc(t('closeInfoCard')) + '">×</button>' + html;
     card.querySelector('.info-close').addEventListener('click', function () {
       var link = infoLink;
       if (link) link.focus();
@@ -937,7 +1139,7 @@
 
   function displayValue(value) {
     if (Array.isArray(value)) return value.join('、');
-    return value == null || value === '' ? '暂无数据' : String(value);
+    return value == null || value === '' ? t('noData') : String(value);
   }
 
   function showInfo(a) {
@@ -948,7 +1150,7 @@
     infoLink = a;
     a.setAttribute('aria-expanded', 'true');
     var request = ++infoRequest;
-    infoShell('<p class="info-eyebrow">MILTHM WIKI</p><p role="status">正在加载曲目信息…</p>');
+    infoShell('<p class="info-eyebrow">MILTHM WIKI</p><p role="status">' + esc(t('loadingInfo')) + '</p>');
     loadResources().then(function (resources) {
       if (request !== infoRequest || !a.isConnected) return;
       var title = Object.prototype.hasOwnProperty.call(resources, args[0]) ? args[0] : Object.keys(resources).find(function (key) {
@@ -956,42 +1158,42 @@
       });
       if (!title) {
         var archived = (NAV.archived || []).find(function (s) { return normalizeInfoTitle(s.name) === normalizeInfoTitle(args[0]); });
-        if (!archived) throw new Error('未找到此曲目');
-        infoShell('<p class="info-eyebrow">历史文档</p><h2>' + esc(archived.name) + '</h2><p>当前版本数据未收录此曲目，历史信息请查看文档。</p><div class="info-actions"><a href="' + routeToHash(archived.route) + '">查看历史文档 ↗</a></div>');
+        if (!archived) throw new Error(t('songNotFound'));
+        infoShell('<p class="info-eyebrow">' + esc(t('archivedDoc')) + '</p><h2>' + esc(archived.name) + '</h2><p>' + esc(t('archivedDesc')) + '</p><div class="info-actions"><a href="' + routeToHash(archived.route) + '">' + esc(t('viewArchivedDoc')) + '</a></div>');
         return;
       }
       var song = resources[title];
       var difficulty = args[1];
       var chart = difficulty && (song.difficulty || {})[difficulty];
-      if (difficulty && !chart) throw new Error('未找到此难度');
+      if (difficulty && !chart) throw new Error(t('diffNotFound'));
       var entry = SONGS.find(function (s) { return s.name === title; });
-      var rows = chart ? [['谱师', chart.charter || chart.chartersList], ['定数', chart.difficultyValue], ['时长', chart['谱面时长']]] :
-        [['曲师', song.artist || song.artistsList], ['画师', song.illustratorsList || song.illustrator], ['曲包', song.chapter_zh_hans || song.chapter]];
+      var rows = chart ? [[t('charter'), chart.charter || chart.chartersList], [t('constant'), chart.difficultyValue], [t('duration'), chart['谱面时长']]] :
+        [[t('artist'), song.artist || song.artistsList], [t('illustrator'), song.illustratorsList || song.illustrator], [t('chapter'), tChapter(song.chapter_zh_hans || song.chapter)]];
       var charts = chart ? [chart] : Object.values(song.difficulty || {});
       var bpms = [];
       charts.forEach(function (c) { (c.bpmInfo || []).forEach(function (b) { if (bpms.indexOf(b.bpm) < 0) bpms.push(b.bpm); }); });
       if (bpms.length) rows.push(['BPM', bpms.sort(function (a, b) { return a - b; }).join(' / ')]);
-      var html = '<p class="info-eyebrow">' + esc(difficulty || '曲目信息') + '</p><h2>' + esc(title) + '</h2>';
+      var html = '<p class="info-eyebrow">' + esc(difficulty || t('songInfoEyebrow')) + '</p><h2>' + esc(title) + '</h2>';
       if (song.latinTitle && song.latinTitle !== title) html += '<p class="info-subtitle">' + esc(song.latinTitle) + '</p>';
       html += '<dl class="info-details">' + rows.map(function (row) { return '<div><dt>' + esc(row[0]) + '</dt><dd>' + esc(displayValue(row[1])) + '</dd></div>'; }).join('') + '</dl>';
       if (chart) {
-        html += '<div class="info-metrics">' + [['Combo', 'combo'], ['Tap', 'tap'], ['Drag', 'drag'], ['Hold', 'hold'], ['EX', 'ex'], ['有判数', '有判数']].map(function (pair) {
-          return '<div><strong>' + esc(displayValue(chart[pair[1]])) + '</strong><span>' + pair[0] + '</span></div>';
+        html += '<div class="info-metrics">' + [['Combo', 'combo'], ['Tap', 'tap'], ['Drag', 'drag'], ['Hold', 'hold'], ['EX', 'ex'], [t('judgedCount'), '有判数']].map(function (pair) {
+          return '<div><strong>' + esc(displayValue(chart[pair[1]])) + '</strong><span>' + esc(pair[0]) + '</span></div>';
         }).join('') + '</div>';
-        html += '<p class="info-subtitle">有判占比 ' + esc(displayValue(chart['有判占比'])) + '% · 单 note 得分 ' + esc(displayValue(chart['单note'])) + '</p>';
-        if (chart.error) html += '<p>此谱面统计可能有误。</p>';
+        html += '<p class="info-subtitle">' + esc(t('judgedRatio')) + ' ' + esc(displayValue(chart['有判占比'])) + '% · ' + esc(t('singleNoteScore')) + ' ' + esc(displayValue(chart['单note'])) + '</p>';
+        if (chart.error) html += '<p>' + esc(t('chartStatsWarn')) + '</p>';
       }
       var gameId = chart ? 'chartid=' + chart.chartid : song.songid;
       html += '<div class="info-actions">';
-      if (entry) html += '<a href="' + routeToHash(entry.route) + '">曲目详情 ↗</a>';
-      if (gameId) html += '<a href="https://milt.hm/songlist/All/?q=' + encodeURIComponent(gameId) + '" target="_blank" rel="noopener noreferrer">进入游戏 ↗</a>';
+      if (entry) html += '<a href="' + routeToHash(entry.route) + '">' + esc(t('songDetails')) + '</a>';
+      if (gameId) html += '<a href="https://milt.hm/songlist/All/?q=' + encodeURIComponent(gameId) + '" target="_blank" rel="noopener noreferrer">' + esc(t('openInGame')) + '</a>';
       html += '</div>';
       var tags = chart ? chart.tags : song.tags;
-      if (tags && tags.length) html += '<details class="info-tags"><summary>标签 · ' + tags.length + '</summary><p>' + esc(tags.join(' · ')) + '</p></details>';
+      if (tags && tags.length) html += '<details class="info-tags"><summary>' + esc(t('tags')) + ' · ' + tags.length + '</summary><p>' + esc(tags.join(' · ')) + '</p></details>';
       infoShell(html);
     }).catch(function (error) {
       if (request !== infoRequest) return;
-      infoShell('<p role="status">' + esc(error.message) + '</p><button type="button" class="info-retry">重新加载</button>');
+      infoShell('<p role="status">' + esc(error.message) + '</p><button type="button" class="info-retry">' + esc(t('retry')) + '</button>');
       infoCard.querySelector('.info-retry').addEventListener('click', function () { showInfo(a); });
     });
   }
@@ -1069,12 +1271,12 @@
     nodes.forEach(function (node) {
       var filePath = String(node.getAttribute('file') || '').trim();
       if (!filePath) return;
-      node.innerHTML = '<div class="loading-container">正在加载图片：' + esc(filePath) + '</div>';
+      node.innerHTML = '<div class="loading-container">' + esc(t('loadingImage')) + esc(filePath) + '</div>';
       var done = false;
       (function attempt(i) {
         if (token !== mediaToken || !node.isConnected) return;
         if (i >= MEDIA_ENDPOINTS.length) {
-          node.innerHTML = '<div class="error-container">图片加载失败：' + esc(filePath) + '</div>';
+          node.innerHTML = '<div class="error-container">' + esc(t('imageLoadFailed')) + esc(filePath) + '</div>';
           return;
         }
         var src = MEDIA_ENDPOINTS[i];
@@ -1117,7 +1319,7 @@
     var output = document.getElementById('output');
     if (!input || !output) return;
     if (input.value === '') {
-      output.textContent = 'reality\tscore\n请填写 c (constant)，结果将以公式形式计算';
+      output.textContent = t('realityPlaceholder');
       return;
     }
     var c = parseFloat(input.value);
@@ -1170,7 +1372,7 @@
     menuBtn.className = 'top-btn menu-btn';
     menuBtn.id = 'menuBtn';
     menuBtn.textContent = '\u2630';
-    menuBtn.setAttribute('aria-label', '打开目录');
+    menuBtn.setAttribute('aria-label', t('openMenu'));
     menuBtn.addEventListener('click', openSidebar);
     left.appendChild(menuBtn);
     var span = document.createElement('span');
@@ -1178,16 +1380,32 @@
     span.textContent = 'Milthm Wiki';
     left.appendChild(span);
     el.appendChild(left);
+    var right = document.createElement('div');
+    right.className = 'page-head-right';
+    var langSelect = document.createElement('select');
+    langSelect.id = 'wikiLangSelect';
+    langSelect.className = 'top-btn wiki-lang-select';
+    langSelect.setAttribute('aria-label', t('langLabel'));
+    (I18N.languages || []).forEach(function (item) {
+      var opt = document.createElement('option');
+      opt.value = item.code;
+      opt.textContent = item.label;
+      opt.selected = item.code === currentLang;
+      langSelect.appendChild(opt);
+    });
+    langSelect.addEventListener('change', function () { setLanguage(langSelect.value); });
+    right.appendChild(langSelect);
     var tocBtn = document.createElement('button');
     tocBtn.className = 'top-btn toc-btn';
     tocBtn.id = 'tocBtn';
-    tocBtn.textContent = '\u603B\u89C8';
-    tocBtn.setAttribute('aria-label', '打开总览');
+    tocBtn.textContent = t('tocTitle');
+    tocBtn.setAttribute('aria-label', t('openToc'));
     tocBtn.addEventListener('click', function () {
       if (tocPanel && tocPanel.classList.contains('on')) closeTocPanel();
       else openTocPanel();
     });
-    el.appendChild(tocBtn);
+    right.appendChild(tocBtn);
+    el.appendChild(right);
     return el;
   }
 
