@@ -48,7 +48,7 @@ This document specifies the save-file schemas, `js/constant.js` structure, embed
 
 ## 2. Play History Database (`data.db`)
 
-`data.db` contains a `scores` table with one row per submitted play (`chart_id`, `username`, `score`, `score_accuracy`, `grade`, judgment counts, `played_at`). `js/calc/reality.js` replays these rows chronologically to reconstruct the Best-20 Reality curve, compute Panyi 5-axis radar scores, and produce a deduplicated `SongRecordsV3` payload.
+`data.db` contains a `scores` table with one row per submitted play (`chart_id`, `username`, `score`, `score_accuracy`, `grade`, judgment counts, `played_at`). `js/calc/reality.js` extracts the best score per chart across platforms into `SongRecordsV3`.
 
 ---
 

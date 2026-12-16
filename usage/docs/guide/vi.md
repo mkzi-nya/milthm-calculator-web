@@ -40,7 +40,7 @@ Sau khi phân tích, trang sẽ hiển thị tên người chơi, Reality và c�
 | Tệp | Nguồn | Ghi chú |
 |-|-|-|
 | `saves.db` | Thư mục dữ liệu game | **Khuyến nghị**. Đọc `PlayerFileV2` / `PlayerFile` từ bảng `kv` |
-| `data.db` | Thư mục dữ liệu game | Lịch sử chơi. Xuất thêm biểu đồ biến thiên Reality và biểu đồ radar kỹ năng |
+| `data.db` | Thư mục dữ liệu game | Lịch sử chơi |
 | `.png` | Ảnh bảng điểm tạo từ trang này | Dữ liệu lưu được gắn ở cuối ảnh PNG và có thể tải lên lại |
 | `.json` / `.txt` | Xuất thủ công | JSON lưu trữ có chứa `SongRecordsV3` |
 | `.xml` | Android `shared_prefs` (cũ) | Đọc `<string name="PlayerFile">` |

@@ -40,7 +40,7 @@ Al termine vengono mostrati nome giocatore, Reality e schede ordinate per Realit
 | File | Origine | Note |
 |-|-|-|
 | `saves.db` | Cartella dati del gioco | **Consigliato**. Legge `PlayerFileV2` / `PlayerFile` dalla tabella `kv` |
-| `data.db` | Cartella dati del gioco | Cronologia partite. Genera anche grafico andamento Reality e radar abilità |
+| `data.db` | Cartella dati del gioco | Cronologia partite |
 | `.png` | Schede generate da questo sito | I dati sono incorporati in coda al PNG e possono essere ricaricati |
 | `.json` / `.txt` | Esportazione manuale | JSON di salvataggio contenente `SongRecordsV3` |
 | `.xml` | Android `shared_prefs` (legacy) | Legge `<string name="PlayerFile">` |

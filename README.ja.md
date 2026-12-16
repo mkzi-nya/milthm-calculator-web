@@ -17,7 +17,7 @@
 - **Score V3 Reality 計算**：Score V3 単曲 Reality 計算式、Best 20 平均、目標スコア逆算（`>> Goal`）を正確に実装。
 - **2種類のスコアシート生成**：
   - **MilAerno テーマ**：背景切替・暗さ調整・拡大率/幅調整・互換モード・PDF 印刷・埋め込みデータ付き高解像度 PNG 書き出し。
-  - **旧版 Canvas テーマ**：PNG 直接ダウンロード。`data.db` 読み込み時は Reality 推移グラフ・Panyi 5軸レーダー・直近 10 プレイも生成。
+  - **旧版 Canvas テーマ**：PNG 直接ダウンロード。
 - **関連ツール & Wiki**：セーブデータ解析/編集（`prefedit.html`）、定数表画像生成（`table.html`）、[Milthm Wiki](./wiki/index.html#/)。
 - **9 言語 i18n**：UI（`lang.json`）とユーザーガイド（`usage/docs/`）が `zh` / `zh-tw` / `en` / `ja` / `ko` / `ru` / `es` / `it` / `vi` に完全対応。
 

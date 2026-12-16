@@ -40,7 +40,7 @@
 | 파일 | 출처 | 설명 |
 |-|-|-|
 | `saves.db` | 게임 데이터 폴더 | **권장**. `kv` 테이블의 `PlayerFileV2` / `PlayerFile`을 읽습니다 |
-| `data.db` | 게임 데이터 폴더 | 플레이 히스토리. Reality 변화 그래프 및 5축 레이더 차트도 생성합니다 |
+| `data.db` | 게임 데이터 폴더 | 플레이 히스토리 |
 | `.png` | 본 사이트에서 생성한 성과표 | 이미지 끝에 세이브 데이터가 포함되어 있어 다시 업로드할 수 있습니다 |
 | `.json` / `.txt` | 수동 내보내기 | `SongRecordsV3`가 포함된 세이브 JSON |
 | `.xml` | Android `shared_prefs` (구버전) | `<string name="PlayerFile">` 읽기 |

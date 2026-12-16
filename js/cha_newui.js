@@ -102,10 +102,7 @@
     nickname: '',
     userID: '',
     average: 0,
-    averageTruncated: 0,
-    historyTrend: null,
-    historyScores: null,
-    historyBestItems: null
+    averageTruncated: 0
   };
 
   function getAssetUrl(key, fallback) {
@@ -162,9 +159,6 @@
     root.userID = state.userID;
     root.average = state.average;
     root.average1 = state.averageTruncated;
-    root.dataurlt = state.historyTrend;
-    root.datas = state.historyScores;
-    root.items = state.historyBestItems;
   }
 
   /**
@@ -215,35 +209,12 @@
     return true;
   }
 
-  /**
-   * Handles a `data.db` play-history database: generates PlayerFile JSON,
-   * updates calculator view, and exports the Reality trend + radar chart.
-   */
-  async function handleHistoryDatabase(rawScores) {
+  async function handleHistoryDatabase(scores) {
     const constantsMap = await ensureConstantsLoaded();
-    const enrichedScores = realityMod.enrichHistoryScores(rawScores, constantsMap);
-    const { history, bestItems } = realityMod.calculateRealityHistory(enrichedScores);
-    const username = enrichedScores[0]?.username || 'Unknown Player';
-    const playerFile = realityMod.scoresToPlayerFile(enrichedScores, username, constantsMap);
-
-    state.historyTrend = history;
-    state.historyScores = enrichedScores;
-    state.historyBestItems = bestItems;
-    syncLegacyGlobals();
-
-    const inputEl = document.getElementById('inputData');
-    if (inputEl) inputEl.value = JSON.stringify(playerFile);
+    const playerFile = realityMod.scoresToPlayerFile(scores, scores[0]?.username, constantsMap);
+    if (!playerFile.SongRecordsV3.length) throw Error('没有匹配到可提取的谱面记录。');
+    document.getElementById('inputData').value = JSON.stringify(playerFile);
     await processData();
-
-    alert(
-      '注意：data.db 内只包含您将 Milthm 更新至 3.2 版本之后的游玩记录，且无法区分是否为 v3 (Milthm 4.0) 成绩，可能不准确，建议上传 saves.db。\n\n' +
-        'Note: data.db only contains play records after updating Milthm to 3.2 and may not distinguish V3 (Milthm 4.0) scores. Uploading saves.db is recommended.'
-    );
-
-    if (history.length > 0) {
-      const renderCanvas = await ensureCanvasRenderer();
-      await renderCanvas.downloadHistoryChart(history, enrichedScores, bestItems);
-    }
   }
 
   /**
@@ -403,19 +374,6 @@
     document.getElementById('fileupLoad')?.click();
   }
 
-  async function geturltc() {
-    if (!state.historyTrend || !state.historyScores) {
-      alert('未找到 data.db 数据 / No data.db history loaded.');
-      return;
-    }
-    const renderCanvas = await ensureCanvasRenderer();
-    await renderCanvas.downloadHistoryChart(
-      state.historyTrend,
-      state.historyScores,
-      state.historyBestItems || []
-    );
-  }
-
   function init() {
     cleanupLegacyServiceWorkers();
     checkForAppUpdate();
@@ -448,8 +406,7 @@
     downloadImage,
     archiveDownloadImage,
     changeColumns,
-    upl,
-    geturltc
+    upl
   });
 
   root.cha_newui_js_ver = VERSION;
@@ -465,7 +422,6 @@
   root.archiveDownloadImage = archiveDownloadImage;
   root.loadImage_nya = downloadImage;
   root.achive_loadImage_nya = archiveDownloadImage;
-  root.geturltc = geturltc;
   root.songNameToCssClass = assetsMod.songNameToCssClass;
   root.loadImageCSS = () => assetsMod.loadImageStylesheet('./images.css');
 })(typeof globalThis !== 'undefined' ? globalThis : this);

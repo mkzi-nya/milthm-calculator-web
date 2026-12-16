@@ -40,7 +40,7 @@
 | 文件 | 来源 | 说明 |
 |-|-|-|
 | `saves.db` | 游戏数据目录 | **推荐**。读取 `kv` 表中的 `PlayerFileV2` / `PlayerFile` |
-| `data.db` | 游戏数据目录 | 游玩历史记录。会额外生成 Reality 变化趋势图与能力雷达图 |
+| `data.db` | 游戏数据目录 | 合并移动端和 PC 端记录，每张谱面取最高分提取存档 |
 | `.png` | 本站生成的查分图 | 查分图末尾附带了存档数据，可直接重新上传 |
 | `.json` / `.txt` | 手动导出 | 包含 `SongRecordsV3` 的存档 JSON |
 | `.xml` | Android `shared_prefs`（旧版） | 读取 `<string name="PlayerFile">` |

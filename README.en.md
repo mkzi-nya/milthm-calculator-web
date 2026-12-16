@@ -19,7 +19,7 @@ A zero-build, purely client-side **Milthm** Reality score calculator, score-shee
   - Accurate piecewise Score V3 single-chart Reality calculation, Best-20 average, and inverse goal-score solver (`>> Goal`).
 - **Dual Score Sheet Renderers**:
   - **MilAerno Theme**: Interactive HTML sheet with background switcher, dimming slider, scale/width controls, compatible text mode, PDF print, and high-DPI PNG export with embedded save data.
-  - **Legacy Canvas Theme**: Direct PNG export; importing `data.db` also renders a Reality trend chart, Panyi 5-axis skill radar, and recent 10 plays.
+  - **Legacy Canvas Theme**: Direct PNG export.
 - **Companion Tools & Wiki**:
   - **Save Parser / Editor** (`prefedit.html`): Inspect, sort, edit scores, and repackage `saves.db`.
   - **Constant Table Generator** (`table.html` + `pic.js`): Export chart constant tables by difficulty and range.
@@ -55,7 +55,7 @@ milthm-calculator-web/
 │       ├── parsers.js      # saves.db / data.db / PNG / XML / prefs / reg parsers
 │       ├── render-dom.js   # Homepage DOM grid & settings reader
 │       ├── render-milaerno.js # MilAerno interactive HTML score-sheet builder
-│       └── render-canvas.js   # Legacy Canvas sheet & history/radar renderer
+│       └── render-canvas.js   # Legacy Canvas sheet
 ├── usage/                  # 9-language user docs & local-first Markdown viewer
 ├── docs/                   # Developer & technical documentation (zh / en / ja)
 ├── wiki/                   # Milthm Wiki static app & regression tests

@@ -38,7 +38,7 @@ flowchart LR
   subgraph Render["Renderers"]
     D["render-dom.js<br/>Homepage User Info & Grid"]
     MA["render-milaerno.js<br/>MilAerno Interactive Sheet"]
-    CV["render-canvas.js<br/>Legacy Canvas & History/Radar"]
+    CV["render-canvas.js<br/>Legacy Canvas"]
   end
 
   F --> P --> E
@@ -64,7 +64,7 @@ Zero DOM dependencies; reusable in Node.js tests, `prefedit.html`, and `usage/vi
 - `extractJsonObject(rawText)` — Quote- and escape-aware JSON object extractor.
 - `parseCalculatorData(rawInput, constantsMap)` — Normalizes and sorts `SongRecordsV3`.
 - `calculateChartProgress`, `calculateStarCount`, `calculateArchiveStars`, `getLevelIconInfo` — Progress bars, stars, and grade icons.
-- `enrichHistoryScores`, `calculateRealityHistory`, `calculateRadarMetrics`, `scoresToPlayerFile` — `data.db` analytics and Panyi 5-axis radar calculation.
+- `scoresToPlayerFile` — Extracts the highest score per chart across platforms.
 
 ### `js/calc/assets.js` (Assets & Caching)
 - `loadImageStylesheet(href)` — Idempotent `images.css` stylesheet loader (injects `<link>` at most once).
@@ -86,9 +86,8 @@ Zero DOM dependencies; reusable in Node.js tests, `prefedit.html`, and `usage/vi
 - Pure HTML document builder (`buildMilAernoDocument`) + window launcher (`openMilAernoSheet`) with popup-blocker Blob fallback.
 - Safe `<script type="application/json" id="milthm-userdata">` payload embedding, `rgba()` dimming slider, fixed `copyJson()`, and localized UI controls.
 
-### `js/calc/render-canvas.js` (Legacy Canvas & History Charts)
+### `js/calc/render-canvas.js` (Legacy Canvas)
 - `downloadLegacySheet`: Classic 2-column Canvas PNG with appended `userdata:`.
-- `downloadHistoryChart`: Reality progression curve, Panyi 5-axis radar chart, and recent 10 plays (with divide-by-zero guards).
 
 ### Supporting Modules
 - `js/cha_newui.js`: Orchestrator, file input handler, and legacy global shims.

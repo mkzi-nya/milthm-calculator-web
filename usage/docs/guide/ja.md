@@ -40,7 +40,7 @@
 | ファイル | 入手元 | 説明 |
 |-|-|-|
 | `saves.db` | ゲームデータフォルダ | **推奨**。`kv` テーブルの `PlayerFileV2` / `PlayerFile` を読み込みます |
-| `data.db` | ゲームデータフォルダ | プレイ履歴。Reality 推移グラフと5軸レーダーチャートも生成します |
+| `data.db` | ゲームデータフォルダ | プレイ履歴 |
 | `.png` | 本サイトで生成したスコア画像 | 画像末尾にセーブデータが埋め込まれており、そのまま再読み込み可能です |
 | `.json` / `.txt` | 手動エクスポート | `SongRecordsV3` を含む JSON データ |
 | `.xml` | Android `shared_prefs`（旧版） | `<string name="PlayerFile">` を読み込みます |

@@ -38,7 +38,7 @@ flowchart LR
   subgraph Render["渲染层"]
     D["render-dom.js<br/>主页用户信息 & 卡片网格"]
     MA["render-milaerno.js<br/>MilAerno 交互查分图"]
-    CV["render-canvas.js<br/>旧版 Canvas & 历史雷达图"]
+    CV["render-canvas.js<br/>旧版 Canvas"]
   end
 
   F --> P --> E
@@ -66,7 +66,7 @@ flowchart LR
 - `calculateChartProgress(items, constantsMap)`：统计 `DZ` / `SK` / `CB` / `CL` 的 AP / FC / CL / 总数。
 - `calculateStarCount(items, aprilFools)` & `calculateArchiveStars(items)`：计算头像星标与旧版文本星级。
 - `getLevelIconInfo(item)`：统一计算评级图标文件名、CSS 类名（`.icon-N`）与分数样式类（`R` / `AP` / `FC`）。
-- `enrichHistoryScores` / `calculateRealityHistory` / `calculateRadarMetrics` / `scoresToPlayerFile`：`data.db` 历史游玩记录分析与五维雷达计算。
+- `scoresToPlayerFile` — 合并各平台记录，提取每张谱面的最高分。
 
 ### 2. `js/calc/assets.js`（资源与按需加载）
 - `songNameToCoverUrls(name)` / `preloadSongCoverDataUrls(names)`：直接从 `./jpgs/` 按需并发拉取当前展示曲目的封面（去重 + 并发上限 8），彻底取代原 11 MB `images.css` 的全量下载。
@@ -99,9 +99,8 @@ flowchart LR
 - `openMilAernoSheet(options)`：并行拉取背景/图标资源，在新标签页打开查分图；若浏览器拦截弹窗，自动降级为 Blob URL 打开。
 - 修复点：使用 `<script type="application/json" id="milthm-userdata">` 安全存储数据、`copyJson()` 复制纯文本而非正则数组、背景暗化使用 `rgba(0,0,0,alpha)`、导出后及时 `URL.revokeObjectURL`。
 
-### 6. `js/calc/render-canvas.js`（旧版 Canvas 与历史图表）
+### 6. `js/calc/render-canvas.js`（旧版 Canvas）
 - `downloadLegacySheet(options)`：绘制并下载旧版双列 Canvas 查分图，末尾附着 `userdata:`。
-- `downloadHistoryChart(history, scores, bestItems)`：绘制 `data.db` Reality 变化折线图、Panyi 五维雷达图和最近 10 次成绩卡，避免时间跨度或极差为 0 时的除零异常。
 
 ### 7. 其他辅助脚本
 - `js/cha_newui.js`：编排层与全局兼容门面，绑定 `#fileupLoad`（上传完毕后重置 `input.value` 支持重复上传同名文件）。

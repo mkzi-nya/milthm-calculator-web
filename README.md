@@ -19,7 +19,7 @@
   - 完整实现 Milthm 4.0+ Score V3 单曲 Reality 分段函数、Best 20 平均值计算及反推目标分数（`>> Goal`）。
 - **双主题查分图导出**：
   - **MilAerno 主题**：可交互 HTML 查分图，支持切换背景、调节背景暗化、缩放与宽度、兼容模式、打印 PDF 与高清 PNG 导出（自动附加 `userdata:` 以便恢复成绩）。
-  - **经典 Canvas 主题**：一键导出经典排版 PNG；导入 `data.db` 时可自动生成 Reality 趋势折线图 + Panyi 五维能力雷达图 + 最近 10 次游玩记录。
+  - **经典 Canvas 主题**：一键导出经典排版 PNG。
 - **配套工具与 Wiki**：
   - **存档解析器 / 编辑器**（`prefedit.html`）：查看、排序、编辑成绩并重新打包为 `saves.db`。
   - **定数表生成器**（`table.html` + `pic.js`）：按难度与定数范围导出定数图。
@@ -55,7 +55,7 @@ milthm-calculator-web/
 │       ├── parsers.js      # saves.db / data.db / PNG / XML / prefs / reg 解析器
 │       ├── render-dom.js   # 主页卡片网格与设置读取
 │       ├── render-milaerno.js # MilAerno 交互查分图生成器
-│       └── render-canvas.js   # 经典 Canvas 查分图与历史趋势/雷达图
+│       └── render-canvas.js   # 经典 Canvas 查分图
 ├── usage/                  # 9 语言本地化用户文档与本地 Markdown 渲染器
 │   ├── usage.html / milkloud.html / zh.html / ja.html
 │   ├── viewer.js / viewer.css

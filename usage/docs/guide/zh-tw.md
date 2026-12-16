@@ -42,7 +42,7 @@
 | 檔案 | 來源 | 說明 |
 |-|-|-|
 | `saves.db` | 遊戲資料夾 | **推薦**。讀取 `kv` 表中的 `PlayerFileV2` / `PlayerFile` |
-| `data.db` | 遊戲資料夾 | 遊玩歷史記錄。會額外生成 Reality 變化趨勢圖與能力雷達圖 |
+| `data.db` | 遊戲資料夾 | 遊玩歷史記錄 |
 | `.png` | 本站生成的查分圖 | 查分圖末尾附帶存檔資料，可直接重新上傳 |
 | `.json` / `.txt` | 手動匯出 | 包含 `SongRecordsV3` 的存檔 JSON |
 | `.xml` | Android `shared_prefs`（舊版） | 讀取 `<string name="PlayerFile">` |

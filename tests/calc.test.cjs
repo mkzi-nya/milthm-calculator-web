@@ -274,12 +274,13 @@ async function testParsers(constantsMap) {
   assert.equal(histResLite.scores.length, 300);
   assert.deepEqual(histResLite.scores, histResWasm.scores);
 
-  const enriched = reality.enrichHistoryScores(histResLite.scores, constantsMap);
-  const { history, bestItems } = reality.calculateRealityHistory(enriched);
-  assert.ok(history.length > 0);
-  assert.ok(bestItems.length > 0);
-  assert.equal(reality.calculateRadarMetrics(bestItems).length, 5);
-  const convertedPlayerFile = reality.scoresToPlayerFile(enriched, 'HistPlayer', constantsMap);
+  const convertedPlayerFile = reality.scoresToPlayerFile(histResLite.scores, 'HistPlayer', constantsMap);
+  const mixed = reality.scoresToPlayerFile([
+    {chart_id: allChartIds[0], modifiers: 'TouchMode', score: 970000},
+    {chart_id: allChartIds[0], modifiers: 'KeyboardMode', score: 990000},
+    {chart_id: allChartIds[1], modifiers: 'TouchMode', score: 950000}
+  ], 'Player', constantsMap);
+  assert.deepEqual(mixed.SongRecordsV3.map(r => r.BestScore), [990000, 950000]);
   assert.ok(convertedPlayerFile.SongRecordsV3.length > 0);
 }
 

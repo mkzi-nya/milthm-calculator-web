@@ -67,7 +67,7 @@
 - `score_exact_count` / `score_perfect_count` / `score_great_count` / `score_good_count` / `score_bad_count` / `score_miss_count`
 - `played_at`：游玩时间戳
 
-导入时，`js/calc/reality.js` 会按时间顺序维护每个 `chart_id` 的最高分，重建 B20 Reality 历史曲线、计算 Panyi 五维能力值，并转换为标准 `SongRecordsV3` JSON。
+导入时，按 `chart_id` 合并各平台记录，取每张谱面的最高分转换为标准 `SongRecordsV3` JSON。
 
 ---
 

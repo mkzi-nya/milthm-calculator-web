@@ -532,125 +532,7 @@
   }
 
   /**
-   * Enriches raw `data.db` score rows with constant metadata, single-chart Reality,
-   * and Panyi 5-axis radar components (`d`, `e`, `f`, `g`, `h`).
-   *
-   * @param {Array<object>} rawScores
-   * @param {Record<string, object>} constantsMap
-   * @returns {Array<object>}
-   */
-  function enrichHistoryScores(rawScores, constantsMap) {
-    const enriched = [];
-    for (const row of Array.isArray(rawScores) ? rawScores : []) {
-      const chartId = row?.chart_id;
-      const constantData = chartId && constantsMap ? constantsMap[chartId] : null;
-      if (!constantData) continue;
-
-      const score = toFiniteNumber(row.score, 0);
-      const constVal = toFiniteNumber(constantData.constantv3, toFiniteNumber(constantData.constant, 0));
-      const accPercent = toFiniteNumber(row.score_accuracy, 0) * 100;
-      const singleReality = calculateReality(score, constVal);
-
-      const copy = {
-        ...row,
-        constant: toFiniteNumber(constantData.constant, constVal),
-        constantv3: constVal,
-        category: constantData.category,
-        name: constantData.name,
-        singleReality,
-        h:
-          accPercent < 99 || score < 10000 * accPercent
-            ? 0
-            : (constVal * 0.1 + 1) * Math.pow((score - 5000 * accPercent - 500000) / 10000, 2)
-      };
-
-      const scoreFactor =
-        score < 995000 ? 0 : score < 1005000 ? Math.pow((score - 995000) / 10000, 2) : 1;
-
-      if (constantData.ad) copy.d = scoreFactor * constantData.ad;
-      if (constantData.ae) copy.e = scoreFactor * constantData.ae;
-      if (constantData.af) copy.f = scoreFactor * constantData.af;
-      if (constantData.ag) copy.g = scoreFactor * constantData.ag;
-
-      enriched.push(copy);
-    }
-    return enriched;
-  }
-
-  /**
-   * Reconstructs the chronological user Reality trend and per-chart best scores from `data.db`.
-   *
-   * @param {Array<object>} enrichedScores
-   * @returns {{ history: Array<{ userreality: number, played_at: * }>, bestItems: Array<object> }}
-   */
-  function calculateRealityHistory(enrichedScores) {
-    const bestByChart = new Map();
-    const history = [];
-    let lastUserReality = null;
-
-    for (const scoreData of Array.isArray(enrichedScores) ? enrichedScores : []) {
-      const { chart_id: chartId, score, played_at: playedAt } = scoreData;
-      if (!bestByChart.has(chartId) || bestByChart.get(chartId).score < score) {
-        bestByChart.set(chartId, scoreData);
-      }
-
-      const b20 = Array.from(bestByChart.values())
-        .sort((a, b) => b.singleReality - a.singleReality)
-        .slice(0, B20_SIZE);
-
-      const sumReality = b20
-        .filter(item => item.singleReality > 0)
-        .reduce((sum, item) => sum + item.singleReality, 0);
-      const userreality = sumReality / B20_SIZE;
-
-      if (lastUserReality === null || userreality !== lastUserReality) {
-        history.push({ userreality, played_at: playedAt });
-        lastUserReality = userreality;
-      }
-    }
-
-    const bestItems = Array.from(bestByChart.values()).map(row => ({
-      ...row,
-      bestScore: row.score,
-      singleRealityRaw: row.singleReality,
-      singleReality: row.singleReality.toFixed(2),
-      bestAccuracy: row.score_accuracy,
-      bestLevel: inferBestLevelFromRow(row),
-      achievedStatus: inferAchievedStatusFromRow(row)
-    }));
-
-    return { history, bestItems };
-  }
-
-  /**
-   * Computes Panyi's 5-dimension radar chart metrics `[底力, 手法, 读谱, 多指, 准度]`.
-   *
-   * @param {Array<object>} items
-   * @returns {[number, number, number, number, number]}
-   */
-  function calculateRadarMetrics(items) {
-    const list = Array.isArray(items) ? items : [];
-    const metric = (key, multiplier, divisor) => {
-      const top7 = list
-        .map(item => item?.[key])
-        .filter(value => Number.isFinite(value))
-        .sort((a, b) => b - a)
-        .slice(0, 7);
-      const avg = top7.reduce((sum, v) => sum + v, 0) / 7;
-      return (multiplier * (avg || 0)) / divisor;
-    };
-
-    return [
-      metric('d', 1, 1),
-      metric('e', 70, 30.5),
-      metric('f', 2.5, 1),
-      metric('g', 7, 1),
-      metric('h', 80.5, 15.38)
-    ];
-  }
-
-  /**
-   * Converts deduplicated `data.db` score rows into a `PlayerFile` JSON object.
+   * Deduplicates and converts `data.db` score rows into a `PlayerFile` JSON object.
    *
    * @param {Array<object>} scores
    * @param {string} username
@@ -711,9 +593,6 @@
     calculateArchiveStars,
     inferBestLevelFromRow,
     inferAchievedStatusFromRow,
-    enrichHistoryScores,
-    calculateRealityHistory,
-    calculateRadarMetrics,
     scoresToPlayerFile
   });
 });

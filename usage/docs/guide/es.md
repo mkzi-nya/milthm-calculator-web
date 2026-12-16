@@ -40,7 +40,7 @@ Tras el análisis, verás tu nombre, Reality y las tarjetas ordenadas por Realit
 | Archivo | Origen | Notas |
 |-|-|-|
 | `saves.db` | Carpeta de datos del juego | **Recomendado**. Lee `PlayerFileV2` / `PlayerFile` en la tabla `kv` |
-| `data.db` | Carpeta de datos del juego | Historial de partidas. También genera gráfico de evolución de Reality y radar |
+| `data.db` | Carpeta de datos del juego | Historial de partidas |
 | `.png` | Imágenes generadas en este sitio | Incluyen los datos incrustados al final y se pueden volver a subir |
 | `.json` / `.txt` | Exportación manual | JSON de guardado con `SongRecordsV3` |
 | `.xml` | Android `shared_prefs` (antiguo) | Lee `<string name="PlayerFile">` |

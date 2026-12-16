@@ -15,7 +15,7 @@
 - **多來源匯入成績**：支援 `saves.db`（SQLite）、`data.db`（遊玩歷史）、`.json` / `.txt`、舊版 `.xml` / `prefs` / `.reg`，以及本站生成且內嵌存檔資料的 `.png` 查分圖。
 - **Milkloud 權杖整合**：支援 `.cn` / `.com` 伺服器、多帳號管理與 `auto` / `touch` / `keyboard` / `mixed` 偏好模式線上抓取 Best 20。
 - **Score V3 Reality 引擎**：完整實作 Score V3 單曲 Reality 分段公式、Best 20 平均值與推分目標反算（`>> Goal`）。
-- **雙風格查分圖**：互動式 **MilAerno** 主題（支援換背景、暗化滑桿、縮放寬度、相容模式、PNG 匯出與 PDF 列印）及經典 Canvas 查分圖、`data.db` 趨勢折線與五維雷達圖。
+- **雙風格查分圖**：互動式 **MilAerno** 主題（支援換背景、暗化滑桿、縮放寬度、相容模式、PNG 匯出與 PDF 列印）及經典 Canvas 查分圖。
 - **附加工具與 Wiki**：內建存檔解析器（`prefedit.html`）、定數表生成器（`table.html`）與 [Milthm Wiki](./wiki/index.html#/)。
 - **9 語言國際化**：首頁介面與 `usage/` 文件同步支援 9 種語言。
 
