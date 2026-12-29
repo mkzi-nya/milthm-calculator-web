@@ -937,8 +937,477 @@
     bindInfoLinks(contentRoot);
     hydrateWikiMedia(contentRoot);
     wireRealityTool();
+    mountLeaderboard(contentRoot, entry);
     buildTocFromDom();
     window.dispatchEvent(new Event('wiki:render'));
+  }
+
+  var lbCache = Object.create(null);
+  var lbPending = Object.create(null);
+
+  function fmtNum(n) {
+    return Number(n || 0).toLocaleString('en-US');
+  }
+
+  function fmtDateShort(iso) {
+    if (!iso) return '';
+    return String(iso).slice(0, 10);
+  }
+
+  function fmtDateTime(iso) {
+    if (!iso) return '';
+    return String(iso).replace('T', ' ').replace(/Z$/, '').slice(0, 16);
+  }
+
+  function loadLeaderboard(base) {
+    if (lbCache[base]) return Promise.resolve(lbCache[base]);
+    if (lbPending[base]) return lbPending[base];
+    var lbVer = (NAV && (NAV.leaderboardVer || NAV.i18nVer)) || '';
+    var ver = lbVer ? '?v=' + encodeURIComponent(lbVer) : '';
+    var url = 'leaderboard/' + encodeURIComponent(base) + '.json' + ver;
+    lbPending[base] = fetch(url, { cache: 'no-store' })
+      .then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function (data) {
+        lbCache[base] = data;
+        delete lbPending[base];
+        return data;
+      })
+      .catch(function (err) {
+        delete lbPending[base];
+        throw err;
+      });
+    return lbPending[base];
+  }
+
+  function buildMergedRows(chart, mode) {
+    var modes = (chart && chart.modes) || {};
+    var kb = Array.isArray(modes.keyboard) ? modes.keyboard : [];
+    var tc = Array.isArray(modes.touch) ? modes.touch : [];
+    if (mode === 'keyboard') {
+      return kb.map(function (r, i) { return Object.assign({}, r, { _m: 'KB', _rank: r.r || (i + 1) }); });
+    }
+    if (mode === 'touch') {
+      return tc.map(function (r, i) { return Object.assign({}, r, { _m: 'Touch', _rank: r.r || (i + 1) }); });
+    }
+    var merged = [];
+    kb.forEach(function (r) { merged.push(Object.assign({}, r, { _m: 'KB' })); });
+    tc.forEach(function (r) { merged.push(Object.assign({}, r, { _m: 'Touch' })); });
+    merged.sort(function (a, b) {
+      if ((b.s || 0) !== (a.s || 0)) return (b.s || 0) - (a.s || 0);
+      if ((b.a || 0) !== (a.a || 0)) return (b.a || 0) - (a.a || 0);
+      return (Date.parse(a.t) || 0) - (Date.parse(b.t) || 0);
+    });
+    merged.forEach(function (r, i) { r._rank = i + 1; });
+    return merged;
+  }
+
+  function computeAnalytics(rows) {
+    var timed = [];
+    var sum = 0;
+    var topScore = 0;
+    var minScore = rows.length ? (rows[0].s || 0) : 0;
+    rows.forEach(function (r) {
+      var s = Number(r.s || 0);
+      sum += s;
+      if (s > topScore) topScore = s;
+      if (s < minScore) minScore = s;
+      var ts = Date.parse(r.t);
+      if (!isNaN(ts)) timed.push({ ts: ts, r: r });
+    });
+    timed.sort(function (a, b) {
+      if (a.ts !== b.ts) return a.ts - b.ts;
+      return (b.r.s || 0) - (a.r.s || 0);
+    });
+
+    var runningMax = -1;
+    var wrSeries = [];
+    var theoryCount = 0;
+    var theorySeries = [];
+    var firstTheoryDate = '';
+
+    timed.forEach(function (item) {
+      var r = item.r;
+      var s = Number(r.s || 0);
+      var player = r.n || r.u || '?';
+      if (s > runningMax) {
+        var prev = runningMax;
+        runningMax = s;
+        wrSeries.push({
+          ts: item.ts,
+          t: r.t,
+          v: runningMax,
+          delta: prev > 0 ? runningMax - prev : 0,
+          n: player,
+          m: r._m
+        });
+      }
+      if (s >= 1010000) {
+        theoryCount += 1;
+        if (!firstTheoryDate) firstTheoryDate = r.t;
+        theorySeries.push({
+          ts: item.ts,
+          t: r.t,
+          v: theoryCount,
+          n: player,
+          m: r._m
+        });
+      }
+    });
+
+    var tMin = timed.length ? timed[0].ts : 0;
+    var tMax = timed.length ? timed[timed.length - 1].ts : 0;
+    if (tMin === tMax && timed.length) {
+      tMin -= 86400000;
+      tMax += 86400000;
+    }
+
+    return {
+      total: rows.length,
+      topScore: topScore,
+      minScore: minScore,
+      avgScore: rows.length ? Math.round(sum / rows.length) : 0,
+      wrSeries: wrSeries,
+      theoryCount: theoryCount,
+      theorySeries: theorySeries,
+      firstTheoryDate: firstTheoryDate,
+      tMin: tMin,
+      tMax: tMax
+    };
+  }
+
+  function buildDualLineChartHtml(analytics) {
+    var wr = analytics.wrSeries;
+    var th = analytics.theorySeries;
+    if (!wr.length) return '';
+
+    var W = 680;
+    var H = 264;
+    var padL = 64;
+    var padR = 44;
+    var padT = 22;
+    var padB = 36;
+    var plotW = W - padL - padR;
+    var plotH = H - padT - padB;
+    var yBase = (padT + plotH).toFixed(1);
+    var tMin = analytics.tMin;
+    var tMax = analytics.tMax;
+    var tSpan = Math.max(1, tMax - tMin);
+
+    var minWr = wr[0].v;
+    var maxWr = wr[wr.length - 1].v;
+    var y1Max = Math.max(maxWr, analytics.theoryCount > 0 ? 1010000 : maxWr);
+    var rawSpan = Math.max(2000, y1Max - minWr);
+    var y1Min = Math.max(0, Math.floor((minWr - rawSpan * 0.14) / 1000) * 1000);
+    if (y1Max <= y1Min) y1Min = Math.max(0, y1Max - 10000);
+    var y1Span = Math.max(1, y1Max - y1Min);
+
+    var y2Max = Math.max(1, analytics.theoryCount);
+
+    function xOf(ts) {
+      return padL + ((ts - tMin) / tSpan) * plotW;
+    }
+    function y1Of(v) {
+      return padT + plotH - ((v - y1Min) / y1Span) * plotH;
+    }
+    function y2Of(v) {
+      return padT + plotH - (v / y2Max) * plotH;
+    }
+
+    var svg = [];
+    svg.push('<svg class="lb-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(t('lbChartTitle')) + '">');
+    svg.push('<defs>' +
+      '<linearGradient id="lb-grad-wr" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0%" stop-color="#42b883" stop-opacity="0.26"/>' +
+        '<stop offset="100%" stop-color="#42b883" stop-opacity="0"/>' +
+      '</linearGradient>' +
+      '<linearGradient id="lb-grad-th" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0%" stop-color="#f59e0b" stop-opacity="0.20"/>' +
+        '<stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>' +
+      '</linearGradient>' +
+    '</defs>');
+
+    // Horizontal grid & dual Y-axis ticks (deduplicate right-axis integer ticks)
+    var ticks = 4;
+    var seenY2 = Object.create(null);
+    for (var i = 0; i <= ticks; i++) {
+      var frac = i / ticks;
+      var py = (padT + plotH - frac * plotH).toFixed(1);
+      var v1 = Math.round(y1Min + frac * y1Span);
+      var v2 = Math.round(frac * y2Max);
+      var gridStroke = i === 0 ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.07)';
+      var gridDash = i === 0 ? '' : ' stroke-dasharray="3,4"';
+      svg.push('<line x1="' + padL + '" y1="' + py + '" x2="' + (W - padR) + '" y2="' + py + '" stroke="' + gridStroke + '"' + gridDash + ' stroke-width="1"/>');
+      svg.push('<text x="' + (padL - 9) + '" y="' + (Number(py) + 3.5) + '" text-anchor="end" fill="#42b883" font-size="10.5" font-variant-numeric="tabular-nums">' + esc(fmtNum(v1)) + '</text>');
+      if (!seenY2[v2]) {
+        seenY2[v2] = true;
+        svg.push('<text x="' + (W - padR + 9) + '" y="' + (Number(py) + 3.5) + '" text-anchor="start" fill="#f59e0b" font-size="10.5" font-variant-numeric="tabular-nums">' + esc(String(v2)) + '</text>');
+      }
+    }
+
+    // X-axis date ticks
+    var xTicks = 4;
+    for (var xi = 0; xi <= xTicks; xi++) {
+      var xf = xi / xTicks;
+      var tsTick = tMin + xf * tSpan;
+      var px = (padL + xf * plotW).toFixed(1);
+      var label = new Date(tsTick).toISOString().slice(0, 10);
+      var anchor = xi === 0 ? 'start' : (xi === xTicks ? 'end' : 'middle');
+      svg.push('<line x1="' + px + '" y1="' + yBase + '" x2="' + px + '" y2="' + (Number(yBase) + 4) + '" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>');
+      svg.push('<text x="' + px + '" y="' + (H - 10) + '" text-anchor="' + anchor + '" fill="#8c8c96" font-size="10.5" font-variant-numeric="tabular-nums">' + esc(label) + '</text>');
+    }
+
+    // Theory (1010000) step-after area + glow + line
+    var thStartX = xOf(tMin).toFixed(1);
+    var thEndX = xOf(tMax).toFixed(1);
+    var thStartY = y2Of(0).toFixed(1);
+    var thPath = 'M ' + thStartX + ' ' + thStartY;
+    th.forEach(function (pt) {
+      var px = xOf(pt.ts).toFixed(1);
+      var py = y2Of(pt.v).toFixed(1);
+      thPath += ' H ' + px + ' V ' + py;
+    });
+    thPath += ' H ' + thEndX;
+    if (th.length) {
+      var thArea = thPath + ' V ' + yBase + ' H ' + thStartX + ' Z';
+      svg.push('<path d="' + thArea + '" fill="url(#lb-grad-th)"/>');
+    }
+    svg.push('<path d="' + thPath + '" fill="none" stroke="#f59e0b" stroke-opacity="0.16" stroke-width="5" stroke-linejoin="round"/>');
+    svg.push('<path d="' + thPath + '" fill="none" stroke="#f59e0b" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round"/>');
+
+    // WR step-after area + glow + line
+    var wrStartX = xOf(wr[0].ts).toFixed(1);
+    var wrEndX = xOf(tMax).toFixed(1);
+    var wrPath = 'M ' + wrStartX + ' ' + y1Of(wr[0].v).toFixed(1);
+    wr.forEach(function (pt, idx) {
+      if (idx === 0) return;
+      var px = xOf(pt.ts).toFixed(1);
+      var py = y1Of(pt.v).toFixed(1);
+      wrPath += ' H ' + px + ' V ' + py;
+    });
+    wrPath += ' H ' + wrEndX;
+    var wrArea = wrPath + ' V ' + yBase + ' H ' + wrStartX + ' Z';
+    svg.push('<path d="' + wrArea + '" fill="url(#lb-grad-wr)"/>');
+    svg.push('<path d="' + wrPath + '" fill="none" stroke="#42b883" stroke-opacity="0.18" stroke-width="5.5" stroke-linejoin="round"/>');
+    svg.push('<path d="' + wrPath + '" fill="none" stroke="#42b883" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>');
+
+    // Crosshair guide line
+    svg.push('<line class="lb-crosshair" x1="0" y1="' + padT + '" x2="0" y2="' + yBase + '" stroke="rgba(255,255,255,0.24)" stroke-dasharray="3,3" stroke-width="1" visibility="hidden"/>');
+
+    // Interactive points (WR)
+    wr.forEach(function (pt) {
+      var cx = xOf(pt.ts).toFixed(1);
+      var cy = y1Of(pt.v).toFixed(1);
+      var tip = fmtNum(pt.v) + ' · ' + pt.n + ' · ' + fmtDateTime(pt.t);
+      svg.push('<circle class="lb-pt" cx="' + cx + '" cy="' + cy + '" r="4.2" fill="#42b883" stroke="#18181b" stroke-width="1.8" data-color="#42b883" data-tip="' + esc(tip) + '" tabindex="0"/>');
+    });
+
+    // Interactive points (Theory)
+    th.forEach(function (pt) {
+      var cx = xOf(pt.ts).toFixed(1);
+      var cy = y2Of(pt.v).toFixed(1);
+      var tip = '#' + pt.v + ' 1010000 · ' + pt.n + ' · ' + fmtDateTime(pt.t);
+      svg.push('<circle class="lb-pt" cx="' + cx + '" cy="' + cy + '" r="3.8" fill="#f59e0b" stroke="#18181b" stroke-width="1.6" data-color="#f59e0b" data-tip="' + esc(tip) + '" tabindex="0"/>');
+    });
+
+    svg.push('</svg>');
+    return svg.join('');
+  }
+
+  function renderLeaderboardSection(section, data) {
+    var charts = Array.isArray(data && data.charts) ? data.charts : [];
+    if (!charts.length) {
+      section.innerHTML = '';
+      return;
+    }
+
+    var defaultChartIdx = 0;
+    for (var ci = 0; ci < charts.length; ci++) {
+      if (charts[ci].difficulty === 'Cloudburst') { defaultChartIdx = ci; break; }
+    }
+    if (charts[defaultChartIdx] && charts[defaultChartIdx].difficulty !== 'Cloudburst') {
+      defaultChartIdx = charts.length - 1;
+    }
+    var firstModes = (charts[defaultChartIdx] && charts[defaultChartIdx].modes) || {};
+    var defaultMode = (Array.isArray(firstModes.touch) && firstModes.touch.length) ? 'touch' : 'keyboard';
+    var state = {
+      chartIdx: defaultChartIdx,
+      mode: defaultMode
+    };
+
+    function draw() {
+      var chart = charts[state.chartIdx] || charts[0];
+      var rows = buildMergedRows(chart, state.mode);
+      var stats = computeAnalytics(rows);
+      var showLimit = rows.length;
+      var visibleRows = rows;
+
+      var diffTabs = charts.map(function (c, idx) {
+        var label = c.difficulty + (c.difficultyValue ? ' ' + c.difficultyValue : '');
+        return '<button type="button" class="lb-tab' + (idx === state.chartIdx ? ' active' : '') + '" data-diff="' + idx + '">' + esc(label) + '</button>';
+      }).join('');
+
+      var modes = [
+        { id: 'touch', label: t('lbModeTouch') },
+        { id: 'keyboard', label: t('lbModeKeyboard') }
+      ];
+      var modeTabs = modes.map(function (m) {
+        return '<button type="button" class="lb-tab' + (m.id === state.mode ? ' active' : '') + '" data-mode="' + m.id + '">' + esc(m.label) + '</button>';
+      }).join('');
+
+      var topRow = rows[0];
+      var topSub = topRow ? ((topRow.n || topRow.u) + ' · ' + fmtDateShort(topRow.t)) : '';
+      var theorySub = stats.firstTheoryDate ? t('lbFirstTheory', { date: fmtDateShort(stats.firstTheoryDate) }) : t('lbNoTheory');
+
+      var wrLogItems = stats.wrSeries.slice().reverse().map(function (w) {
+        var deltaTxt = w.delta > 0 ? (' (+' + fmtNum(w.delta) + ')') : '';
+        return '<li><strong>' + esc(fmtNum(w.v)) + '</strong>' + esc(deltaTxt) + ' — ' + esc(w.n) + ' <span class="lb-badge-m">' + esc(w.m) + '</span> · ' + esc(fmtDateTime(w.t)) + '</li>';
+      }).join('');
+
+      var tableRowsHtml = visibleRows.map(function (r) {
+        var isTheory = Number(r.s) >= 1010000;
+        var player = r.n || r.u || '';
+        var modeBadge = state.mode === 'all' ? '<span class="lb-badge-m">' + esc(r._m) + '</span>' : '';
+        var judge = [r.e, r.p, r.gr, r.go, r.b, r.m].map(function (v) { return v == null ? 0 : v; }).join('/');
+        var replayBtn = r.rid
+          ? '<a class="lb-replay-btn" href="milthm://scores/' + esc(encodeURIComponent(r.rid)) + '" title="' + esc(t('lbReplay')) + '" aria-label="' + esc(t('lbReplay')) + '">▶</a>'
+          : '';
+        return '<tr>' +
+          '<td class="lb-num"><span class="lb-badge-r' + (isTheory ? ' theory' : '') + '">#' + r._rank + '</span>' + replayBtn + '</td>' +
+          '<td>' + esc(player) + modeBadge + '</td>' +
+          '<td class="lb-num">' + (isTheory ? '<strong>' + esc(fmtNum(r.s)) + '</strong>' : esc(fmtNum(r.s))) + '</td>' +
+          '<td class="lb-num">' + esc((Number(r.a || 0) * 100).toFixed(2)) + '%</td>' +
+          '<td class="lb-judge">' + esc(judge) + '</td>' +
+          '<td>' + esc(r.v || '') + '</td>' +
+          '<td class="lb-num">' + esc(fmtDateShort(r.t)) + '</td>' +
+        '</tr>';
+      }).join('');
+
+      section.innerHTML =
+        '<div class="lb-head">' +
+          '<h2 id="leaderboard-analytics">' + esc(t('lbTitle')) + '</h2>' +
+          '<span class="lb-snapshot">' + esc(t('lbSnapshotNote', { date: fmtDateShort(data.snapshotAt) || '2026-12-29' })) + '</span>' +
+        '</div>' +
+        '<div class="lb-controls">' +
+          '<div class="lb-tabs">' + diffTabs + '</div>' +
+          '<div class="lb-tabs">' + modeTabs + '</div>' +
+        '</div>' +
+        '<div class="lb-kpis">' +
+          '<div class="lb-kpi"><div class="lb-kpi-label">' + esc(t('lbTopScore')) + '</div><div class="lb-kpi-val">' + esc(fmtNum(stats.topScore)) + '</div><div class="lb-kpi-sub">' + esc(topSub) + '</div></div>' +
+          '<div class="lb-kpi"><div class="lb-kpi-label">' + esc(t('lbTheoryCount')) + '</div><div class="lb-kpi-val">' + esc(String(stats.theoryCount)) + '</div><div class="lb-kpi-sub">' + esc(theorySub) + '</div></div>' +
+        '</div>' +
+        '<div class="lb-chart-wrap">' +
+          '<div class="lb-chart-head">' +
+            '<span class="lb-chart-title">' + esc(t('lbChartTitle')) + '</span>' +
+            '<div class="lb-legend">' +
+              '<span class="lb-legend-item"><span class="lb-swatch lb-swatch-wr"></span>' + esc(t('lbLineWr')) + '</span>' +
+              '<span class="lb-legend-item"><span class="lb-swatch lb-swatch-th"></span>' + esc(t('lbLineTheory')) + '</span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="lb-svg-box">' + buildDualLineChartHtml(stats) + '<div class="lb-tooltip"></div></div>' +
+        '</div>' +
+        '<div class="lb-wr-log"><div class="lb-wr-title">' + esc(t('lbWrLog')) + ' (' + stats.wrSeries.length + ')</div><ul class="lb-wr-list">' + wrLogItems + '</ul></div>' +
+        '<div class="lb-table-head">' +
+          '<span class="lb-table-title">' + esc(t('lbTableTitle', { n: showLimit })) + '</span>' +
+        '</div>' +
+        '<div class="lb-table-wrap"><table class="lb-table"><thead><tr>' +
+          '<th>' + esc(t('lbRank')) + '</th>' +
+          '<th>' + esc(t('lbPlayer')) + '</th>' +
+          '<th>' + esc(t('lbScore')) + '</th>' +
+          '<th>' + esc(t('lbAcc')) + '</th>' +
+          '<th>' + esc(t('lbJudge')) + '</th>' +
+          '<th>' + esc(t('lbVersion')) + '</th>' +
+          '<th>' + esc(t('lbTime')) + '</th>' +
+        '</tr></thead><tbody>' + tableRowsHtml + '</tbody></table></div>';
+
+      // Bind interactive controls
+      section.querySelectorAll('[data-diff]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          state.chartIdx = Number(btn.getAttribute('data-diff')) || 0;
+          draw();
+        });
+      });
+      section.querySelectorAll('[data-mode]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          state.mode = btn.getAttribute('data-mode') || 'touch';
+          draw();
+        });
+      });
+
+      // Bind chart tooltip & crosshair
+      var svgBox = section.querySelector('.lb-svg-box');
+      var tipEl = section.querySelector('.lb-tooltip');
+      var crossEl = section.querySelector('.lb-crosshair');
+      if (svgBox && tipEl) {
+        var showTip = function (pt) {
+          var text = pt.getAttribute('data-tip');
+          if (!text) return;
+          var color = pt.getAttribute('data-color') || '#42b883';
+          tipEl.innerHTML = '<span class="lb-tip-dot" style="background:' + esc(color) + '"></span><span>' + esc(text) + '</span>';
+          tipEl.style.display = 'inline-flex';
+          if (crossEl) {
+            var cx = pt.getAttribute('cx');
+            crossEl.setAttribute('x1', cx);
+            crossEl.setAttribute('x2', cx);
+            crossEl.setAttribute('visibility', 'visible');
+          }
+          var boxRect = svgBox.getBoundingClientRect();
+          var ptRect = pt.getBoundingClientRect();
+          var left = ptRect.left - boxRect.left + 12;
+          var top = ptRect.top - boxRect.top - 36;
+          if (left + 260 > boxRect.width) left = Math.max(4, boxRect.width - 265);
+          if (top < 4) top = ptRect.bottom - boxRect.top + 8;
+          tipEl.style.left = left + 'px';
+          tipEl.style.top = top + 'px';
+        };
+        var hideTip = function () {
+          tipEl.style.display = 'none';
+          if (crossEl) crossEl.setAttribute('visibility', 'hidden');
+        };
+        svgBox.querySelectorAll('.lb-pt').forEach(function (pt) {
+          pt.addEventListener('mouseenter', function () { showTip(pt); });
+          pt.addEventListener('focus', function () { showTip(pt); });
+          pt.addEventListener('click', function () { showTip(pt); });
+          pt.addEventListener('mouseleave', hideTip);
+          pt.addEventListener('blur', hideTip);
+        });
+      }
+      buildTocFromDom();
+    }
+
+    draw();
+  }
+
+  function mountLeaderboard(contentRoot, entry) {
+    if (!entry || typeof entry.file !== 'string') return;
+    var m = /^song\/(.+)\.md$/.exec(entry.file);
+    if (!m) return;
+    var base = m[1];
+    var list = NAV && NAV.leaderboardSongs;
+    if (!Array.isArray(list) || list.indexOf(base) === -1) return;
+
+    var myToken = renderToken;
+    var section = document.createElement('section');
+    section.className = 'lb-section';
+    section.id = 'lb-section';
+    section.innerHTML =
+      '<div class="lb-head"><h2 id="leaderboard-analytics">' + esc(t('lbTitle')) + '</h2></div>' +
+      '<div class="lb-status">' + esc(t('lbLoading')) + '</div>';
+    contentRoot.appendChild(section);
+
+    loadLeaderboard(base)
+      .then(function (data) {
+        if (myToken !== renderToken || !section.parentNode) return;
+        renderLeaderboardSection(section, data);
+      })
+      .catch(function () {
+        if (myToken !== renderToken || !section.parentNode) return;
+        section.innerHTML =
+          '<div class="lb-head"><h2 id="leaderboard-analytics">' + esc(t('lbTitle')) + '</h2></div>' +
+          '<div class="lb-status">' + esc(t('lbLoadFailed')) + '</div>';
+      });
   }
 
   function renderMarkdown(md, entry) {

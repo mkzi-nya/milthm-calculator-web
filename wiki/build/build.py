@@ -203,10 +203,20 @@ def build_nav() -> dict[str, Any]:
     songs = build_song_list()
     song_i18n_file = ROOT / "i18n" / "song-i18n.json"
     i18n_ver_hash = hashlib.md5(song_i18n_file.read_bytes()).hexdigest()[:10] if song_i18n_file.exists() else ""
+    lb_dir = ROOT / "leaderboard"
+    lb_files = sorted(lb_dir.glob("*.json")) if lb_dir.exists() else []
+    lb_songs = [p.stem for p in lb_files]
+    lb_hash = hashlib.md5()
+    for p in lb_files:
+        lb_hash.update(p.name.encode("utf-8"))
+        lb_hash.update(p.read_bytes())
+    lb_ver_hash = lb_hash.hexdigest()[:10] if lb_files else ""
     nav: dict[str, Any] = {
         "homeFile": "index.md",
         "songSearchUrl": "index.html#/songs",
         "i18nVer": i18n_ver_hash,
+        "leaderboardVer": lb_ver_hash,
+        "leaderboardSongs": lb_songs,
         "groups": [],
     }
     # 静态组
